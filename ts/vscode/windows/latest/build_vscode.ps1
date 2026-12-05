@@ -78,7 +78,8 @@ if ($LASTEXITCODE -ne 0) { throw 'gulp vscode-win32-x64-min failed' }
 
 $outDir = Join-Path $work 'VSCode-win32-x64'
 if (-not (Test-Path $outDir)) { throw "expected $outDir not found" }
-$exe = Get-ChildItem $outDir -Filter '*.exe' -File | Where-Object { $_.Name -in @('Code.exe', 'VSCode.exe') } | Select-Object -First 1
+# Code - OSS 的主程序名带空格：`Code - OSS.exe`（发行版才是 Code.exe）
+$exe = Get-ChildItem $outDir -Filter '*.exe' -File | Where-Object { $_.Name -like 'Code*.exe' } | Select-Object -First 1
 if (-not $exe) {
   Get-ChildItem $outDir | Select-Object Name, Length | Format-Table | Out-String | Write-Host
   throw "no Code.exe/VSCode.exe inside $outDir"
