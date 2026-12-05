@@ -42,6 +42,20 @@ $env:ONNXRUNTIME_NODE_INSTALL = 'skip'
 $env:FOUNDRY_LOCAL_SKIP_INSTALL = '1'
 $env:NODE_OPTIONS = '--max-old-space-size=8192'
 
+# patchWin32DependenciesTask 会调用 signtool.exe 校验/剥离 Electron 依赖的 Authenticode 签名，
+# 它只在 Windows SDK 目录里，默认不在 PATH 上。
+Write-Host '== locate signtool =='
+$signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Recurse -Filter 'signtool.exe' -ErrorAction SilentlyContinue |
+  Where-Object { $_.DirectoryName -match '\\x64$' } |
+  Sort-Object FullName -Descending |
+  Select-Object -First 1
+if ($signtool) {
+  $env:PATH = "$($signtool.DirectoryName);$env:PATH"
+  Write-Host "signtool: $($signtool.FullName)"
+} else {
+  Write-Warning 'signtool.exe not found under Windows Kits; win32 packaging will likely fail'
+}
+
 Write-Host '== install build/ dependencies =='
 pnpm --dir build install --frozen-lockfile
 if ($LASTEXITCODE -ne 0) { throw 'build/ dependency install failed' }
