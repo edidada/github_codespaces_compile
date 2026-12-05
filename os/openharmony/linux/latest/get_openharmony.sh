@@ -116,6 +116,26 @@ fi
 
 # ---------------------------------------------------------------- 5. 编译
 need_free 10 "build.sh"
+
+# rk3568_mini_system 的 vendor 配置里写了 feature `is_support_boot_animation`，
+# 但 6.1-Release 的 rockchip_products bundle.json 没定义它，hb 会直接抛
+# OHOSException 2006。上游配置和部件不同步，这里就地删掉这条 feature。
+PRODUCT_CONFIG="${OH_WORK_DIR}/vendor/hihope/${PRODUCT}/config.json"
+if [ -f "${PRODUCT_CONFIG}" ] && grep -q 'is_support_boot_animation' "${PRODUCT_CONFIG}"; then
+  log "剔除 ${PRODUCT} 配置中未定义的 feature：is_support_boot_animation"
+  python3 - "${PRODUCT_CONFIG}" <<'PY'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p, encoding='utf-8'))
+for sub in d.get('subsystems', []):
+    for comp in sub.get('components', []):
+        if isinstance(comp.get('features'), list):
+            comp['features'] = [f for f in comp['features']
+                                if not str(f).startswith('is_support_boot_animation')]
+json.dump(d, open(p, 'w', encoding='utf-8'), indent=2, ensure_ascii=False)
+PY
+fi
+
 log "build.sh --product-name ${PRODUCT}"
 cd "${OH_WORK_DIR}"
 ./build.sh --product-name "${PRODUCT}" --no-prebuilt-sdk -j"${JOBS}" \
