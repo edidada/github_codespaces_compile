@@ -136,21 +136,42 @@ if [ "${SKIP_PREBUILTS}" != "1" ]; then
 fi
 
 # ---------------------------------------------------------------- 5. 编译
-# 标准系统编译 out/ 要 15~20 GB，托管 runner 剩 25 GB 上下不够宽裕：
-# 编译不需要 git 历史，也不需要 XTS 用例，直接清掉换空间。
-# test/ 不能整个删：rk3568 的 product 配置里有 wukong 部件（test/wukong），
-# 删掉会报 "find component wukong failed"。只删体积最大的 test/xts。
-#
-# 删 .repo 前必须先把各仓库的 .git 指针清掉：repo 用 .git 符号链接指到
-# .repo/projects，直接删 .repo 会留下悬空链接，之后 SDK 阶段的
-# shutil.copytree 会报 "No such file or directory: interface/sdk-js/.git/config"。
-log "清掉 .repo / 各仓 .git / test/xts（编译与 SDK 打包不需要 git 历史，XTS 用例也不会被编译）"
+# 标准系统编译 out/ 要 20 GB 以上，托管 runner 剩 40 GB 上下：
+# 编译不需要 git 历史，也不需要 XTS 用例，清掉换空间。
+#   * test/ 不能整个删：rk3568 的 product 配置里有 wukong 部件（test/wukong），
+#     删掉会报 "find component wukong failed"。只删体积最大的 test/xts。
+#   * kernel/linux/* 的 .git 必须保留：kernel 的 build_kernel.sh 里会跑
+#     git 取版本，删了会 "fatal: not a git repository" 直接失败。
+#   * 其它仓库先删 .git 再删 .repo：repo 的 .git 是指到 .repo/projects 的符号
+#     链接，只删 .repo 会留悬空链接，SDK 阶段的 shutil.copytree 会报
+#     "No such file or directory: interface/sdk-js/.git/config"。
+resolve_gitdir() {
+  local p="$1" gd=""
+  if [ -L "$p/.git" ]; then
+    gd="$(readlink -f "$p/.git" || true)"
+  elif [ -f "$p/.git" ]; then
+    gd="$(sed -n 's/^gitdir: //p' "$p/.git")"
+    [ -n "$gd" ] && gd="$(cd "$p" && readlink -f "$gd")"
+  fi
+  [ -n "$gd" ] && printf '%s' "$gd"
+}
+
+log "把 kernel/linux/* 的 git 目录落盘（编译期要 git 版本号）"
+for d in "${OH_WORK_DIR}"/kernel/linux/*/; do
+  d="${d%/}"
+  [ -e "$d/.git" ] || continue
+  if gd="$(resolve_gitdir "$d")" && [ -n "$gd" ] && [ -d "$gd" ]; then
+    rm -f "$d/.git" && mv "$gd" "$d/.git" && log "  keep git: ${d#${OH_WORK_DIR}/}"
+  fi
+done
+
+log "清掉 .repo / 其余仓库 .git / test/xts"
 du -sh .repo 2>/dev/null || true
 du -sh test/xts 2>/dev/null || true
 repo forall -c 'rm -rf .git' >/dev/null 2>&1 || true
 rm -rf .repo test/xts
 log "清理后剩余 $(free_gb) GB"
-need_free 36 "build.sh"
+need_free 30 "build.sh"
 
 # 注：不加 --no-prebuilt-sdk。build.sh 默认追加 --prebuilt-sdk=true，缺 SDK 时 hb 会
 # 先自己把 ohos-sdk 编译进 prebuilts/ohos-sdk/linux/<api>（web/webview 的
@@ -187,27 +208,30 @@ cd "${OH_WORK_DIR}"
   | tee /tmp/oh-build.log
 
 # ---------------------------------------------------------------- 6. 收产物
-# 输出目录按 device_name 命名（rk3568 产品 -> out/rk3568），不一定等于产品名
+# 标准系统输出在 out/<device_name>/packages/phone/images（rk3568 产品 -> out/rk3568）；
+# mini/small 系统的产物是 out/<board>/ 下的 *.bin，两者都兜住。
+mkdir -p "${ARTIFACT_DIR}"
 IMAGE_DIR=""
 for d in "${OH_WORK_DIR}"/out/*/packages/phone/images; do
   [ -d "${d}" ] && IMAGE_DIR="${d}" && break
 done
-if [ -z "${IMAGE_DIR}" ]; then
-  echo "FATAL: 编译结束但没找到 out/*/packages/phone/images" >&2
-  ls -la "${OH_WORK_DIR}/out" 2>/dev/null || true
-  tail -40 /tmp/oh-build.log >&2
-  exit 1
+
+if [ -n "${IMAGE_DIR}" ] && ls "${IMAGE_DIR}"/*.img >/dev/null 2>&1; then
+  log "输出目录：${IMAGE_DIR}"
+  ls -lh "${IMAGE_DIR}" | sed -n '1,40p'
+  ( cd "$(dirname "${IMAGE_DIR}")" && zip -0 -q -r "${ARTIFACT_DIR}/openharmony-${PRODUCT}-images.zip" images )
+else
+  log "没找到 packages/phone/images，改为收集 out 下的 *.bin"
+  BIN_LIST="$(find "${OH_WORK_DIR}/out" -name '*.bin' -not -path '*/obj/*' -not -path '*/gen/*' 2>/dev/null | head -40)"
+  if [ -z "${BIN_LIST}" ]; then
+    echo "FATAL: 编译结束但 out 下既没有 .img 也没有 .bin" >&2
+    ls -la "${OH_WORK_DIR}/out" 2>/dev/null || true
+    tail -40 /tmp/oh-build.log >&2
+    exit 1
+  fi
+  echo "${BIN_LIST}" | while read -r f; do ls -lh "$f"; done
+  ( cd "${OH_WORK_DIR}/out" && echo "${BIN_LIST}" | sed "s#^${OH_WORK_DIR}/out/##" | zip -0 -q "${ARTIFACT_DIR}/openharmony-${PRODUCT}-images.zip" -@ )
 fi
-log "输出目录：${IMAGE_DIR}"
-mkdir -p "${ARTIFACT_DIR}"
-log "镜像清单："
-ls -lh "${IMAGE_DIR}" | sed -n '1,40p'
-if ! ls "${IMAGE_DIR}"/*.img >/dev/null 2>&1; then
-  echo "FATAL: ${IMAGE_DIR} 里没有任何 .img" >&2
-  exit 1
-fi
-# 产物打成一个 zip（.img 已压缩过，用 store 模式省 CPU）
-( cd "$(dirname "${IMAGE_DIR}")" && zip -0 -q -r "${ARTIFACT_DIR}/openharmony-${PRODUCT}-images.zip" images )
 cp -f "${OH_WORK_DIR}/out/${PRODUCT}/build.log" "${ARTIFACT_DIR}/build.log" 2>/dev/null || true
 log "产物："
 ls -lh "${ARTIFACT_DIR}"
