@@ -1,0 +1,144 @@
+#!/bin/bash
+# OpenHarmony（Code - OSS 之外的另一条"整机 OS"线）整体构建：
+#   repo init/sync manifest → build/prebuilts_download.sh → build.sh --product-name <product>
+#
+# 和 AOSP 那条不同，这条跑在 GitHub 托管 runner 上：OpenHarmony 的 manifest
+# 只有 492 个仓（AOSP 是 1000+ 且单仓巨大），--depth=1 全量大约 20~25 GB，
+# 加上 prebuilts（clang/node/python，约 8 GB）和 out/（mini 产品约 6~8 GB），
+# 清理掉 runner 预装的 dotnet / Android SDK / hostedtoolcache 后能塞进 ~84 GB 根盘。
+#
+# 产品默认取 rk3568_mini_system：它是标准系统构建链（GN + ninja + build.sh）上的
+# 最小产品集（base/standard_system.json，无 selinux、无 JS api），产物仍是
+# out/<product>/packages/phone/images 下的完整镜像集。换完整 rk3568 只改 PRODUCT。
+set -euo pipefail
+
+OH_BRANCH="${OH_BRANCH:-OpenHarmony-6.1-Release}"
+PRODUCT="${PRODUCT:-rk3568_mini_system}"
+MANIFEST_URL="${MANIFEST_URL:-https://gitcode.com/openharmony/manifest.git}"
+# gitee 版 repo 工具（google 那份也行，但海外 IP 拉 storage.googleapis.com 不稳）
+REPO_URL="${REPO_URL:-https://gitee.com/oschina/repo/raw/fork_flow/repo-py3}"
+OH_WORK_DIR="${OH_WORK_DIR:-${HOME}/oh-build}"
+JOBS="${JOBS:-}"
+SKIP_PREBUILTS="${SKIP_PREBUILTS:-0}"
+MIN_FREE_GB="${MIN_FREE_GB:-8}"
+
+[ -n "${JOBS}" ] || JOBS="$(nproc)"
+REPOSITORY_ROOT="${REPOSITORY_ROOT:-$PWD}"
+ARTIFACT_DIR="${REPOSITORY_ROOT}/_openharmony_build/artifacts"
+
+log() { echo "[$(date -u +%H:%M:%S)] $*"; }
+free_gb() { df -BG --output=avail / | tail -1 | tr -dc '0-9'; }
+need_free() {
+  local want="$1" step="$2" have
+  have="$(free_gb)"
+  log "磁盘：${step} 前剩余 ${have} GB（要求 >= ${want} GB）"
+  if [ "${have}" -lt "${want}" ]; then
+    echo "FATAL: 磁盘不够，${step} 会失败。当前 ${have} GB < ${want} GB" >&2
+    df -h >&2
+    exit 1
+  fi
+}
+
+echo "==== 构建参数 ===="
+echo "OH_BRANCH   = ${OH_BRANCH}"
+echo "PRODUCT     = ${PRODUCT}"
+echo "MANIFEST    = ${MANIFEST_URL}"
+echo "WORK_DIR    = ${OH_WORK_DIR}"
+echo "JOBS        = ${JOBS}"
+echo "=================="
+
+# ---------------------------------------------------------------- 1. 腾磁盘
+log "清理 runner 预装大件（dotnet / Android SDK / hostedtoolcache / docker 镜像）"
+sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache \
+            /usr/local/share/chromium /usr/local/share/powershell 2>/dev/null || true
+sudo apt-get clean || true
+docker image prune -af >/dev/null 2>&1 || true
+df -h /
+
+# ---------------------------------------------------------------- 2. 依赖
+log "安装构建依赖"
+sudo apt-get update -qq
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+  git git-lfs curl wget unzip rsync ccache bc cpio m4 flex bison \
+  python3 python3-pip python3-venv \
+  build-essential zlib1g-dev libssl-dev libelf-dev libncurses5-dev \
+  libgl1-mesa-dev libc6-dev-i386 lib32z1-dev 2>&1 | tail -5 || true
+git lfs install --skip-repo >/dev/null 2>&1 || true
+python3 -m pip install --quiet --upgrade pip requests 2>/dev/null || \
+  python3 -m pip install --quiet --break-system-packages -i https://repo.huaweicloud.com/repository/pypi/simple requests || true
+
+# repo 工具放到 PATH
+if ! command -v repo >/dev/null 2>&1; then
+  sudo mkdir -p /usr/local/bin
+  sudo curl -fsSL "${REPO_URL}" -o /usr/local/bin/repo
+  sudo chmod a+x /usr/local/bin/repo
+fi
+repo --version 2>&1 | head -2 || true
+
+# ---------------------------------------------------------------- 3. repo init / sync
+need_free 25 "repo sync"
+mkdir -p "${OH_WORK_DIR}"
+cd "${OH_WORK_DIR}"
+if [ ! -d .repo ]; then
+  log "repo init -b ${OH_BRANCH}"
+  # --depth=1：manifest 里每个仓只取一个提交，体积能砍掉一半以上
+  repo init -u "${MANIFEST_URL}" -b "${OH_BRANCH}" --no-repo-verify --depth=1
+fi
+# 只覆盖当前分支的 manifest（上游偶尔会改 include 结构）
+log "repo sync（-c --no-tags，失败重试 3 轮）"
+for attempt in 1 2 3; do
+  if repo sync -c --no-tags --no-clone-bundle --force-sync -j"${JOBS}" --retry-fetcher; then
+    log "repo sync 成功（第 ${attempt} 轮）"
+    break
+  fi
+  if [ "${attempt}" = 3 ]; then
+    echo "FATAL: repo sync 连续 3 轮失败" >&2
+    exit 1
+  fi
+  log "repo sync 第 ${attempt} 轮失败，30s 后重试"
+  sleep 30
+done
+log "源码体积：$(du -sh --exclude=.repo . 2>/dev/null | cut -f1)，.repo：$(du -sh .repo | cut -f1)"
+
+# LFS 大文件（部分 device_soc / third_party 仓用 LFS 存 .so、固件），失败不致命
+log "git lfs pull（失败忽略）"
+repo forall -c 'git lfs pull' >/tmp/lfs.log 2>&1 || log "lfs pull 有仓失败，已忽略（详见 /tmp/lfs.log）"
+
+need_free 14 "prebuilts + 编译"
+
+# ---------------------------------------------------------------- 4. prebuilts
+if [ "${SKIP_PREBUILTS}" != "1" ]; then
+  log "build/prebuilts_download.sh"
+  export PATH="${OH_WORK_DIR}/prebuilts/build-tools/common/nodejs/current/bin:${PATH}"
+  bash build/prebuilts_download.sh || bash build/prebuilts_download.sh
+  log "prebuilts 完成：$(du -sh prebuilts 2>/dev/null | cut -f1)"
+fi
+
+# ---------------------------------------------------------------- 5. 编译
+need_free 10 "build.sh"
+log "build.sh --product-name ${PRODUCT}"
+cd "${OH_WORK_DIR}"
+./build.sh --product-name "${PRODUCT}" --no-prebuilt-sdk -j"${JOBS}" \
+  | tee /tmp/oh-build.log
+
+# ---------------------------------------------------------------- 6. 收产物
+IMAGE_DIR="${OH_WORK_DIR}/out/${PRODUCT}/packages/phone/images"
+if [ ! -d "${IMAGE_DIR}" ]; then
+  echo "FATAL: 编译结束但没找到 ${IMAGE_DIR}" >&2
+  ls -la "${OH_WORK_DIR}/out/${PRODUCT}" 2>/dev/null || true
+  tail -40 /tmp/oh-build.log >&2
+  exit 1
+fi
+mkdir -p "${ARTIFACT_DIR}"
+log "镜像清单："
+ls -lh "${IMAGE_DIR}" | sed -n '1,40p'
+if ! ls "${IMAGE_DIR}"/*.img >/dev/null 2>&1; then
+  echo "FATAL: ${IMAGE_DIR} 里没有任何 .img" >&2
+  exit 1
+fi
+# 产物打成一个 zip（.img 已压缩过，用 store 模式省 CPU）
+( cd "$(dirname "${IMAGE_DIR}")" && zip -0 -q -r "${ARTIFACT_DIR}/openharmony-${PRODUCT}-images.zip" images )
+cp -f "${OH_WORK_DIR}/out/${PRODUCT}/build.log" "${ARTIFACT_DIR}/build.log" 2>/dev/null || true
+log "产物："
+ls -lh "${ARTIFACT_DIR}"
+df -h /
