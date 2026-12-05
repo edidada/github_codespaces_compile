@@ -56,13 +56,31 @@ docker image prune -af >/dev/null 2>&1 || true
 df -h /
 
 # ---------------------------------------------------------------- 2. 依赖
+# 注意：不能把整串包名一次 apt install。任何一个包名在当前镜像里不存在，
+# 整个事务会失败（一个都不装），日志还被 tail 吞掉。逐个装 + 单独报错。
 log "安装构建依赖"
 sudo apt-get update -qq
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
-  git git-lfs curl wget unzip rsync ccache bc cpio m4 flex bison \
-  python3 python3-pip python3-venv \
-  build-essential zlib1g-dev libssl-dev libelf-dev libncurses5-dev \
-  libgl1-mesa-dev libc6-dev-i386 lib32z1-dev 2>&1 | tail -5 || true
+APT_PKGS="git git-lfs curl wget unzip zip rsync ccache bc cpio m4 flex bison
+  python3 python3-pip python3-venv build-essential zlib1g-dev libssl-dev
+  libelf-dev libncurses5-dev libgl1-mesa-dev libc6-dev-i386 lib32z1-dev
+  dosfstools mtools gcc-multilib"
+for pkg in ${APT_PKGS}; do
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${pkg}" >/tmp/apt.log 2>&1 \
+    || log "WARN: apt 装 ${pkg} 失败（$(grep -m1 -E 'E: |Unable to locate' /tmp/apt.log || echo 未知原因)）"
+done
+
+# 编译期必须存在的工具/头文件，缺了就在 30 分钟后才炸（updater 的 lexer 需要 FlexLexer.h）
+missing=""
+for f in /usr/include/FlexLexer.h; do [ -f "$f" ] || missing="${missing} ${f}"; done
+for c in flex bison m4 bc rsync zip cpio make gcc g++; do
+  command -v "$c" >/dev/null 2>&1 || missing="${missing} ${c}"
+done
+if [ -n "${missing}" ]; then
+  echo "FATAL: 构建依赖不齐，缺：${missing}" >&2
+  dpkg -l flex bison 2>/dev/null | tail -3 >&2
+  exit 1
+fi
+log "依赖检查通过（flex/bison/m4/bc/zip 都在，FlexLexer.h 存在）"
 git lfs install --skip-repo >/dev/null 2>&1 || true
 python3 -m pip install --quiet --upgrade pip requests 2>/dev/null || \
   python3 -m pip install --quiet --break-system-packages -i https://repo.huaweicloud.com/repository/pypi/simple requests || true
