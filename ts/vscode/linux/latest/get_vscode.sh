@@ -52,17 +52,11 @@ pnpm install --frozen-lockfile
 echo "== prepare electron types =="
 node build/npm/electronTypes.ts
 
-echo "== compile out-build + builtin extensions =="
-pnpm run gulp core-ci-pr
-
-echo "== bundle desktop only (avoid the 3-way parallel bundle that OOMs a 16 GB runner) =="
-if ! pnpm run gulp esbuild-vscode-min; then
-  echo "esbuild-vscode-min not available, falling back to full core-ci" >&2
-  pnpm run gulp core-ci
-fi
-
-echo "== package linux x64 client =="
-pnpm run gulp vscode-linux-x64-min-ci
+echo "== build linux x64 client: extensions + desktop bundle + package =="
+# upstream 的 core-ci 会并行打 desktop / reh / reh-web 三个 bundle，在 16 GB runner 上
+# nls 抽取阶段必然 OOM 被 runner 关机信号杀掉；vscode-linux-x64-min 是官方注册的
+# 完整任务（编译内置扩展 -> esbuild 只打 desktop 包 -> 打包产物），内存只有单份。
+pnpm run gulp vscode-linux-x64-min
 
 out_dir="$(cd .. && pwd)/VSCode-linux-x64"
 if [[ ! -x "${out_dir}/bin/code" ]]; then
