@@ -127,6 +127,10 @@ if [ "$(free_gb)" -lt 40 ]; then
 fi
 need_free 22 "build.sh"
 
+# 注：不加 --no-prebuilt-sdk。build.sh 默认追加 --prebuilt-sdk=true，缺 SDK 时 hb 会
+# 先自己把 ohos-sdk 编译进 prebuilts/ohos-sdk/linux/<api>（web/webview 的
+# libbundle_ndk.z.so 从这里来），加 --no-prebuilt-sdk 会让 ninja 找不到它。
+#
 # rk3568_mini_system 的 vendor 配置里写了 feature `is_support_boot_animation`，
 # 但 6.1-Release 的 rockchip_products bundle.json 没定义它，hb 会直接抛
 # OHOSException 2006。上游配置和部件不同步，这里就地删掉这条 feature。
@@ -148,7 +152,7 @@ fi
 
 log "build.sh --product-name ${PRODUCT}"
 cd "${OH_WORK_DIR}"
-./build.sh --product-name "${PRODUCT}" --no-prebuilt-sdk -j"${JOBS}" \
+./build.sh --product-name "${PRODUCT}" -j"${JOBS}" \
   | tee /tmp/oh-build.log
 
 # ---------------------------------------------------------------- 6. 收产物
