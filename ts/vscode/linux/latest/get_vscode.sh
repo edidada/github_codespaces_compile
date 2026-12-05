@@ -72,13 +72,16 @@ if [[ -z "$launcher" ]]; then
 fi
 echo "launcher: $launcher"
 
-mkdir -p "$PWD/_vscode_build/artifacts"
-node -p "require(\"./package.json\").version" > "$PWD/_vscode_build/artifacts/VERSION.txt"
-git rev-parse HEAD > "$PWD/_vscode_build/artifacts/COMMIT.txt"
-"$launcher" --version > "$PWD/_vscode_build/artifacts/code-version.txt" 2>&1 || true
-tar -czf "$PWD/_vscode_build/artifacts/VSCode-linux-x64.tar.gz" -C "$(dirname "$out_dir")" VSCode-linux-x64
-ls -lh "$PWD/_vscode_build/artifacts"
+mkdir -p "$OS_ARTIFACT_DIR"
+node -p "require(\"./package.json\").version" > "$OS_ARTIFACT_DIR/VERSION.txt"
+git rev-parse HEAD > "$OS_ARTIFACT_DIR/COMMIT.txt"
+"$launcher" --version > "$OS_ARTIFACT_DIR/code-version.txt" 2>&1 || true
+tar -czf "$OS_ARTIFACT_DIR/VSCode-linux-x64.tar.gz" -C "$(dirname "$out_dir")" VSCode-linux-x64
+ls -lh "$OS_ARTIFACT_DIR"
 '
 
 repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+# 共享构建器在 $RUNNER_TEMP 里重新 clone 上游，产物必须写回脚本仓库副本（工作区 source/），
+# 否则 workflow 的 upload-artifact 按 source/_vscode_build/artifacts/* 找不到文件。
+export OS_ARTIFACT_DIR="$repository_root/_vscode_build/artifacts"
 exec bash "$repository_root/tools/foundations/build_project.sh"
