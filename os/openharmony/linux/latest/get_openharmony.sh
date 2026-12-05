@@ -13,7 +13,7 @@
 set -euo pipefail
 
 OH_BRANCH="${OH_BRANCH:-OpenHarmony-6.1-Release}"
-PRODUCT="${PRODUCT:-rk3568_mini_system}"
+PRODUCT="${PRODUCT:-rk3568}"
 MANIFEST_URL="${MANIFEST_URL:-https://gitcode.com/openharmony/manifest.git}"
 # gitee 版 repo 工具（google 那份也行，但海外 IP 拉 storage.googleapis.com 不稳）
 REPO_URL="${REPO_URL:-https://gitee.com/oschina/repo/raw/fork_flow/repo-py3}"
@@ -115,7 +115,17 @@ if [ "${SKIP_PREBUILTS}" != "1" ]; then
 fi
 
 # ---------------------------------------------------------------- 5. 编译
-need_free 10 "build.sh"
+# 标准系统编译 out/ 要 15~20 GB，托管 runner 剩 25 GB 上下不够宽裕：
+# 编译不需要 git 历史，也不需要 XTS 用例，直接清掉换空间。
+if [ "$(free_gb)" -lt 40 ]; then
+  log "磁盘偏紧，清掉 .repo / test/xts 腾空间（编译不依赖 git 历史与 XTS）"
+  du -sh .repo 2>/dev/null || true
+  du -sh test/xts 2>/dev/null || true
+  rm -rf .repo
+  rm -rf test/xts
+  log "清理后剩余 $(free_gb) GB"
+fi
+need_free 22 "build.sh"
 
 # rk3568_mini_system 的 vendor 配置里写了 feature `is_support_boot_animation`，
 # 但 6.1-Release 的 rockchip_products bundle.json 没定义它，hb 会直接抛
@@ -142,13 +152,18 @@ cd "${OH_WORK_DIR}"
   | tee /tmp/oh-build.log
 
 # ---------------------------------------------------------------- 6. 收产物
-IMAGE_DIR="${OH_WORK_DIR}/out/${PRODUCT}/packages/phone/images"
-if [ ! -d "${IMAGE_DIR}" ]; then
-  echo "FATAL: 编译结束但没找到 ${IMAGE_DIR}" >&2
-  ls -la "${OH_WORK_DIR}/out/${PRODUCT}" 2>/dev/null || true
+# 输出目录按 device_name 命名（rk3568 产品 -> out/rk3568），不一定等于产品名
+IMAGE_DIR=""
+for d in "${OH_WORK_DIR}"/out/*/packages/phone/images; do
+  [ -d "${d}" ] && IMAGE_DIR="${d}" && break
+done
+if [ -z "${IMAGE_DIR}" ]; then
+  echo "FATAL: 编译结束但没找到 out/*/packages/phone/images" >&2
+  ls -la "${OH_WORK_DIR}/out" 2>/dev/null || true
   tail -40 /tmp/oh-build.log >&2
   exit 1
 fi
+log "输出目录：${IMAGE_DIR}"
 mkdir -p "${ARTIFACT_DIR}"
 log "镜像清单："
 ls -lh "${IMAGE_DIR}" | sed -n '1,40p'
