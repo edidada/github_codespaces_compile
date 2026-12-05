@@ -212,6 +212,22 @@ cd "${OH_WORK_DIR}"
 # mini/small 系统的产物是 out/<board>/ 下的 *.bin，两者都兜住。
 mkdir -p "${ARTIFACT_DIR}"
 IMAGE_DIR=""
+
+# product=ohos-sdk 时产物是 SDK 包，不是镜像
+if [ "${PRODUCT}" = "ohos-sdk" ]; then
+  SDK_OUT="$(ls -d "${OH_WORK_DIR}"/out/sdk/packages/ohos-sdk 2>/dev/null | head -1)"
+  if [ -z "${SDK_OUT}" ]; then
+    echo "FATAL: ohos-sdk 编译结束但没找到 out/sdk/packages/ohos-sdk" >&2
+    ls -la "${OH_WORK_DIR}/out/sdk/packages" 2>/dev/null || true
+    exit 1
+  fi
+  log "SDK 产物：${SDK_OUT}（$(du -sh "${SDK_OUT}" | cut -f1)）"
+  ( cd "$(dirname "${SDK_OUT}")" && zip -0 -q -r "${ARTIFACT_DIR}/openharmony-ohos-sdk.zip" ohos-sdk )
+  ls -lh "${ARTIFACT_DIR}"
+  df -h /
+  exit 0
+fi
+
 for d in "${OH_WORK_DIR}"/out/*/packages/phone/images; do
   [ -d "${d}" ] && IMAGE_DIR="${d}" && break
 done
