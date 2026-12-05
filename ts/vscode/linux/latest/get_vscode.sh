@@ -52,8 +52,14 @@ pnpm install --frozen-lockfile
 echo "== prepare electron types =="
 node build/npm/electronTypes.ts
 
-echo "== compile (core-ci) =="
-pnpm run gulp core-ci
+echo "== compile out-build + builtin extensions =="
+pnpm run gulp core-ci-pr
+
+echo "== bundle desktop only (avoid the 3-way parallel bundle that OOMs a 16 GB runner) =="
+if ! pnpm run gulp esbuild-vscode-min; then
+  echo "esbuild-vscode-min not available, falling back to full core-ci" >&2
+  pnpm run gulp core-ci
+fi
 
 echo "== package linux x64 client =="
 pnpm run gulp vscode-linux-x64-min-ci
