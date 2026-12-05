@@ -52,7 +52,10 @@ pnpm install --frozen-lockfile
 echo "== prepare electron types =="
 node build/npm/electronTypes.ts
 
-echo "== build linux x64 client =="
+echo "== compile (core-ci) =="
+pnpm run gulp core-ci
+
+echo "== package linux x64 client =="
 pnpm run gulp vscode-linux-x64-min-ci
 
 out_dir="$(cd .. && pwd)/VSCode-linux-x64"
