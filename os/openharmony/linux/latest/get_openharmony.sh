@@ -60,7 +60,8 @@ df -h /
 # 整个事务会失败（一个都不装），日志还被 tail 吞掉。逐个装 + 单独报错。
 log "安装构建依赖"
 sudo apt-get update -qq
-APT_PKGS="git git-lfs curl wget unzip zip rsync ccache bc cpio m4 flex bison
+APT_PKGS="git git-lfs curl wget unzip zip rsync ccache bc cpio m4 flex bison libfl-dev
+  libfl2 flex-old
   python3 python3-pip python3-venv build-essential zlib1g-dev libssl-dev
   libelf-dev libncurses5-dev libgl1-mesa-dev libc6-dev-i386 lib32z1-dev
   dosfstools mtools gcc-multilib"
@@ -69,6 +70,8 @@ for pkg in ${APT_PKGS}; do
     || log "WARN: apt 装 ${pkg} 失败（$(grep -m1 -E 'E: |Unable to locate' /tmp/apt.log || echo 未知原因)）"
 done
 
+# FlexLexer.h 在 Ubuntu 上是 libfl-dev 提供的（不是 flex 包），updater 的 lexer 生成脚本硬读这个路径。
+#
 # 编译期必须存在的工具/头文件，缺了就在 30 分钟后才炸（updater 的 lexer 需要 FlexLexer.h）
 missing=""
 for f in /usr/include/FlexLexer.h; do [ -f "$f" ] || missing="${missing} ${f}"; done
