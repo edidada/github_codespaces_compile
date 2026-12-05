@@ -154,6 +154,12 @@ json.dump(d, open(p, 'w', encoding='utf-8'), indent=2, ensure_ascii=False)
 PY
 fi
 
+# arkcompiler 的 isa/gen.rb 直接用 OpenStruct 却没 require：
+# Ruby 3.4+ 把 ostruct 变成 bundled gem 不再自动加载，SDK 阶段会
+# "uninitialized constant OpenStruct (NameError)"。用 RUBYOPT 全进程预加载。
+export RUBYOPT="-rostruct"
+ruby -v 2>&1 | head -1 || true
+
 log "build.sh --product-name ${PRODUCT}"
 cd "${OH_WORK_DIR}"
 ./build.sh --product-name "${PRODUCT}" --ccache=false -j"${JOBS}" \
