@@ -117,15 +117,16 @@ fi
 # ---------------------------------------------------------------- 5. 编译
 # 标准系统编译 out/ 要 15~20 GB，托管 runner 剩 25 GB 上下不够宽裕：
 # 编译不需要 git 历史，也不需要 XTS 用例，直接清掉换空间。
-if [ "$(free_gb)" -lt 40 ]; then
-  log "磁盘偏紧，清掉 .repo / test/xts 腾空间（编译不依赖 git 历史与 XTS）"
-  du -sh .repo 2>/dev/null || true
-  du -sh test/xts 2>/dev/null || true
-  rm -rf .repo
-  rm -rf test/xts
-  log "清理后剩余 $(free_gb) GB"
-fi
-need_free 22 "build.sh"
+# 删 .repo 前必须先把各仓库的 .git 指针清掉：repo 用 .git 符号链接指到
+# .repo/projects，直接删 .repo 会留下悬空链接，之后 SDK 阶段的
+# shutil.copytree 会报 "No such file or directory: interface/sdk-js/.git/config"。
+log "清掉 .repo / 各仓 .git / test（编译与 SDK 打包都不需要 git 历史与 XTS 用例）"
+du -sh .repo 2>/dev/null || true
+du -sh test 2>/dev/null || true
+repo forall -c 'rm -rf .git' >/dev/null 2>&1 || true
+rm -rf .repo test
+log "清理后剩余 $(free_gb) GB"
+need_free 30 "build.sh"
 
 # 注：不加 --no-prebuilt-sdk。build.sh 默认追加 --prebuilt-sdk=true，缺 SDK 时 hb 会
 # 先自己把 ohos-sdk 编译进 prebuilts/ohos-sdk/linux/<api>（web/webview 的
@@ -152,7 +153,7 @@ fi
 
 log "build.sh --product-name ${PRODUCT}"
 cd "${OH_WORK_DIR}"
-./build.sh --product-name "${PRODUCT}" -j"${JOBS}" \
+./build.sh --product-name "${PRODUCT}" --ccache=false -j"${JOBS}" \
   | tee /tmp/oh-build.log
 
 # ---------------------------------------------------------------- 6. 收产物
