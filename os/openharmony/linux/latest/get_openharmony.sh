@@ -87,7 +87,7 @@ fi
 # 只覆盖当前分支的 manifest（上游偶尔会改 include 结构）
 log "repo sync（-c --no-tags，失败重试 3 轮）"
 for attempt in 1 2 3; do
-  if repo sync -c --no-tags --no-clone-bundle --force-sync -j"${JOBS}" --retry-fetcher; then
+  if repo sync -c --no-tags --no-clone-bundle --force-sync -j"${JOBS}"; then
     log "repo sync 成功（第 ${attempt} 轮）"
     break
   fi
