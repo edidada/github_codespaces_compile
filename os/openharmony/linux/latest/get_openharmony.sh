@@ -61,7 +61,7 @@ df -h /
 log "安装构建依赖"
 sudo apt-get update -qq
 APT_PKGS="git git-lfs curl wget unzip zip rsync ccache bc cpio m4 flex bison libfl-dev
-  libfl2 flex-old
+  libfl2
   python3 python3-pip python3-venv build-essential zlib1g-dev libssl-dev
   libelf-dev libncurses5-dev libgl1-mesa-dev libc6-dev-i386 lib32z1-dev
   dosfstools mtools gcc-multilib"
