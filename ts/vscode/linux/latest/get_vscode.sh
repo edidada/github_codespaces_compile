@@ -59,15 +59,23 @@ echo "== build linux x64 client: extensions + desktop bundle + package =="
 pnpm run gulp vscode-linux-x64-min
 
 out_dir="$(cd .. && pwd)/VSCode-linux-x64"
-if [[ ! -x "${out_dir}/bin/code" ]]; then
-  echo "expected ${out_dir}/bin/code not found" >&2
+# Code - OSS 的启动器名是 code-oss（发行版才改名 code），两个都接受
+launcher=""
+for candidate in "${out_dir}/bin/code" "${out_dir}/bin/code-oss"; do
+  if [[ -x "$candidate" ]]; then launcher="$candidate"; break; fi
+done
+if [[ -z "$launcher" ]]; then
+  echo "no code launcher under ${out_dir}/bin" >&2
+  ls -la "${out_dir}/bin" >&2 || true
   ls -la "$out_dir" >&2 || true
   exit 1
 fi
+echo "launcher: $launcher"
 
 mkdir -p "$PWD/_vscode_build/artifacts"
 node -p "require(\"./package.json\").version" > "$PWD/_vscode_build/artifacts/VERSION.txt"
 git rev-parse HEAD > "$PWD/_vscode_build/artifacts/COMMIT.txt"
+"$launcher" --version > "$PWD/_vscode_build/artifacts/code-version.txt" 2>&1 || true
 tar -czf "$PWD/_vscode_build/artifacts/VSCode-linux-x64.tar.gz" -C "$(dirname "$out_dir")" VSCode-linux-x64
 ls -lh "$PWD/_vscode_build/artifacts"
 '
