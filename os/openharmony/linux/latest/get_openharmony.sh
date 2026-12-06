@@ -275,7 +275,9 @@ while :; do
     | tee /tmp/oh-build.log
   build_rc=${PIPESTATUS[0]}
   set -e
-  [ "${build_rc}" -eq 0 ] && break
+  if [ "${build_rc}" -eq 0 ]; then
+    break
+  fi
 
   missing="$(grep -oE 'find component [A-Za-z0-9_.-]+ failed' /tmp/oh-build.log | head -1 | awk '{print $3}' || true)"
   if [ -z "${missing}" ] || [ "${build_attempt}" -ge 12 ]; then
