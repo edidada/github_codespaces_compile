@@ -64,7 +64,8 @@ APT_PKGS="git git-lfs curl wget unzip zip rsync ccache bc cpio m4 flex bison lib
   libfl2
   python3 python3-pip python3-venv build-essential zlib1g-dev libssl-dev
   libelf-dev libncurses5-dev libgl1-mesa-dev libc6-dev-i386 lib32z1-dev
-  dosfstools mtools gcc-multilib"
+  dosfstools mtools gcc-multilib genext2fs device-tree-compiler u-boot-tools
+  mtd-utils lz4 liblz4-tool e2fsprogs xz-utils bzip2"
 for pkg in ${APT_PKGS}; do
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${pkg}" >/tmp/apt.log 2>&1 \
     || log "WARN: apt 装 ${pkg} 失败（$(grep -m1 -E 'E: |Unable to locate' /tmp/apt.log || echo 未知原因)）"
@@ -75,7 +76,7 @@ done
 # 编译期必须存在的工具/头文件，缺了就在 30 分钟后才炸（updater 的 lexer 需要 FlexLexer.h）
 missing=""
 for f in /usr/include/FlexLexer.h; do [ -f "$f" ] || missing="${missing} ${f}"; done
-for c in flex bison m4 bc rsync zip cpio make gcc g++; do
+for c in flex bison m4 bc rsync zip cpio make gcc g++ genext2fs dtc mkimage; do
   command -v "$c" >/dev/null 2>&1 || missing="${missing} ${c}"
 done
 if [ -n "${missing}" ]; then
@@ -168,7 +169,7 @@ done
 log "清掉 .repo / 其余仓库 .git / test/xts"
 du -sh .repo 2>/dev/null || true
 du -sh test/xts 2>/dev/null || true
-repo forall -c 'rm -rf .git' >/dev/null 2>&1 || true
+repo forall -c 'case "$REPO_PATH" in kernel/linux/*) ;; *) rm -rf .git ;; esac' >/dev/null 2>&1 || true
 rm -rf .repo test/xts
 log "清理后剩余 $(free_gb) GB"
 need_free 30 "build.sh"
