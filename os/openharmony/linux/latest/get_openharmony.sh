@@ -282,7 +282,7 @@ while :; do
   build_attempt=$((build_attempt+1))
   set +e
   ./build.sh --product-name "${PRODUCT}" --ccache=false -j"${JOBS}" \
-    | tee /tmp/oh-build.log
+    2>&1 | tee /tmp/oh-build.log
   build_rc=${PIPESTATUS[0]}
   set -e
   if [ "${build_rc}" -eq 0 ]; then
