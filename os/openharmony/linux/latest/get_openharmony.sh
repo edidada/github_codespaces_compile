@@ -237,6 +237,22 @@ fi
 export RUBYOPT="-rostruct"
 ruby -v 2>&1 | head -1 || true
 
+# drivers/interface 的部分头文件（如 display composer）在当前 manifest 里放在
+# <ver>/include/ 下，但 device_soc_rockchip 等旧代码按 <ver>/xxx.h 引用。
+# 补一层兼容链接，新旧两种 include 布局都能解析。
+log "补 drivers/interface 头文件旧布局兼容链接"
+for inc in "${OH_WORK_DIR}"/drivers/interface/*/*/v*/include; do
+  [ -d "${inc}" ] || continue
+  vdir="$(dirname "${inc}")"
+  vname="$(basename "${vdir}")"
+  if [ ! -e "${inc}/${vname}" ]; then
+    ln -sfn . "${inc}/${vname}"
+  fi
+  for h in "${inc}"/*.h; do
+    [ -e "${h}" ] || continue
+    ln -sfn "include/$(basename "${h}")" "${vdir}/$(basename "${h}")"
+  done
+done
 log "build.sh --product-name ${PRODUCT}"
 cd "${OH_WORK_DIR}"
 strip_component() {
