@@ -65,7 +65,8 @@ APT_PKGS="git git-lfs curl wget unzip zip rsync ccache bc cpio m4 flex bison lib
   python3 python3-pip python3-venv build-essential zlib1g-dev libssl-dev
   libelf-dev libncurses5-dev libgl1-mesa-dev libc6-dev-i386 lib32z1-dev
   dosfstools mtools gcc-multilib genext2fs device-tree-compiler u-boot-tools
-  mtd-utils lz4 liblz4-tool e2fsprogs xz-utils bzip2"
+  mtd-utils lz4 liblz4-tool e2fsprogs xz-utils bzip2
+  f2fs-tools squashfs-tools android-sdk-libsparse-utils"
 for pkg in ${APT_PKGS}; do
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${pkg}" >/tmp/apt.log 2>&1 \
     || log "WARN: apt 装 ${pkg} 失败（$(grep -m1 -E 'E: |Unable to locate' /tmp/apt.log || echo 未知原因)）"
@@ -205,8 +206,18 @@ ruby -v 2>&1 | head -1 || true
 
 log "build.sh --product-name ${PRODUCT}"
 cd "${OH_WORK_DIR}"
+set +e
 ./build.sh --product-name "${PRODUCT}" --ccache=false -j"${JOBS}" \
   | tee /tmp/oh-build.log
+build_rc=${PIPESTATUS[0]}
+set -e
+if [ "${build_rc}" -ne 0 ]; then
+  echo "===== build.sh 失败 rc=${build_rc}，error.log 尾部 =====" >&2
+  tail -120 "${OH_WORK_DIR}/out/${PRODUCT}/error.log" 2>/dev/null >&2 || true
+  echo "===== /tmp/oh-build.log 尾部 =====" >&2
+  tail -60 /tmp/oh-build.log >&2 || true
+  exit "${build_rc}"
+fi
 
 # ---------------------------------------------------------------- 6. 收产物
 # 标准系统输出在 out/<device_name>/packages/phone/images（rk3568 产品 -> out/rk3568）；
