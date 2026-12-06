@@ -222,6 +222,15 @@ json.dump(d, open(p, 'w', encoding='utf-8'), indent=2, ensure_ascii=False)
 PY
 fi
 
+# 部分部件（arkui 的 ark_breakpoint 等）在编译期跑 npm install 拉依赖，
+# 默认 registry.npmjs.org 在 runner 上经常 cb() never called 直接失败。
+export NPM_CONFIG_REGISTRY="${NPM_CONFIG_REGISTRY:-https://registry.npmmirror.com}"
+export npm_config_registry="${NPM_CONFIG_REGISTRY}"
+if command -v npm >/dev/null 2>&1; then
+  npm config set registry "${NPM_CONFIG_REGISTRY}" >/dev/null 2>&1 || true
+  log "npm registry = $(npm config get registry 2>/dev/null)"
+fi
+
 # arkcompiler 的 isa/gen.rb 直接用 OpenStruct 却没 require：
 # Ruby 3.4+ 把 ostruct 变成 bundled gem 不再自动加载，SDK 阶段会
 # "uninitialized constant OpenStruct (NameError)"。用 RUBYOPT 全进程预加载。
