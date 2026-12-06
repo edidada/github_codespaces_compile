@@ -71,7 +71,8 @@ APT_PKGS="git git-lfs curl wget unzip zip rsync ccache bc cpio m4 flex bison lib
   libxext-dev libxrender-dev libxfixes-dev libxkbcommon-dev libwayland-dev
   libxcb1-dev libxcb-icccm4-dev libxcb-image0-dev libxcb-keysyms1-dev
   libxcb-randr0-dev libxcb-render-util0-dev libxcb-shape0-dev libxcb-xfixes0-dev
-  libgl1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev libasound2-dev"
+  libgl1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev libasound2-dev
+  libtinfo5 libncurses5"
 for pkg in ${APT_PKGS}; do
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${pkg}" >/tmp/apt.log 2>&1 \
     || log "WARN: apt 装 ${pkg} 失败（$(grep -m1 -E 'E: |Unable to locate' /tmp/apt.log || echo 未知原因)）"
@@ -228,18 +229,66 @@ ruby -v 2>&1 | head -1 || true
 
 log "build.sh --product-name ${PRODUCT}"
 cd "${OH_WORK_DIR}"
-set +e
-./build.sh --product-name "${PRODUCT}" --ccache=false -j"${JOBS}" \
-  | tee /tmp/oh-build.log
-build_rc=${PIPESTATUS[0]}
-set -e
-if [ "${build_rc}" -ne 0 ]; then
-  echo "===== build.sh 失败 rc=${build_rc}，error.log 尾部 =====" >&2
-  tail -120 "${OH_WORK_DIR}/out/${PRODUCT}/error.log" 2>/dev/null >&2 || true
-  echo "===== /tmp/oh-build.log 尾部 =====" >&2
-  tail -60 /tmp/oh-build.log >&2 || true
-  exit "${build_rc}"
-fi
+strip_component() {
+  local comp="$1"
+  python3 - "${OH_WORK_DIR}" "${comp}" <<'PY'
+import json, os, sys
+root, comp = sys.argv[1], sys.argv[2]
+removed = 0
+for base in ("productdefine/common", "vendor"):
+    base_dir = os.path.join(root, base)
+    if not os.path.isdir(base_dir):
+        continue
+    for dp, dn, fn in os.walk(base_dir):
+        for f in fn:
+            if not f.endswith('.json'):
+                continue
+            p = os.path.join(dp, f)
+            try:
+                d = json.load(open(p, encoding='utf-8'))
+            except Exception:
+                continue
+            subs = d.get('subsystems') if isinstance(d, dict) else None
+            if not isinstance(subs, list):
+                continue
+            changed = False
+            for sub in subs:
+                comps = sub.get('components')
+                if isinstance(comps, list):
+                    keep = [c for c in comps if c.get('component') != comp]
+                    if len(keep) != len(comps):
+                        sub['components'] = keep
+                        changed = True
+                        removed += 1
+            if changed:
+                json.dump(d, open(p, 'w', encoding='utf-8'), indent=2, ensure_ascii=False)
+                print("  patched " + os.path.relpath(p, root))
+print("removed component '%s' from %d config entries" % (comp, removed))
+PY
+}
+
+build_attempt=0
+while :; do
+  build_attempt=$((build_attempt+1))
+  set +e
+  ./build.sh --product-name "${PRODUCT}" --ccache=false -j"${JOBS}" \
+    | tee /tmp/oh-build.log
+  build_rc=${PIPESTATUS[0]}
+  set -e
+  [ "${build_rc}" -eq 0 ] && break
+
+  missing="$(grep -oE 'find component [A-Za-z0-9_.-]+ failed' /tmp/oh-build.log | head -1 | awk '{print $3}' || true)"
+  if [ -z "${missing}" ] || [ "${build_attempt}" -ge 12 ]; then
+    echo "===== build.sh 失败 rc=${build_rc}（attempt=${build_attempt}，missing='${missing}'）=====" >&2
+    echo "===== error.log 尾部 =====" >&2
+    tail -120 "${OH_WORK_DIR}/out/${PRODUCT}/error.log" 2>/dev/null >&2 || true
+    echo "===== /tmp/oh-build.log 尾部 =====" >&2
+    tail -60 /tmp/oh-build.log >&2 || true
+    exit "${build_rc}"
+  fi
+  log "产品配置引用了不存在的组件 '${missing}'，剔除后重试（attempt=${build_attempt}）"
+  strip_component "${missing}"
+done
 
 # ---------------------------------------------------------------- 6. 收产物
 # 标准系统输出在 out/<device_name>/packages/phone/images（rk3568 产品 -> out/rk3568）；
