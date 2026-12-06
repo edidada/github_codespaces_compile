@@ -68,6 +68,7 @@ APT_PKGS="git git-lfs curl wget unzip zip rsync ccache bc cpio m4 flex bison lib
   mtd-utils lz4 liblz4-tool e2fsprogs xz-utils bzip2
   f2fs-tools squashfs-tools android-sdk-libsparse-utils
   libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev libx11-dev libx11-xcb-dev
+  libtinfo5 libncurses5 lib32ncurses5
   libxext-dev libxrender-dev libxfixes-dev libxkbcommon-dev libwayland-dev
   libxcb1-dev libxcb-icccm4-dev libxcb-image0-dev libxcb-keysyms1-dev
   libxcb-randr0-dev libxcb-render-util0-dev libxcb-shape0-dev libxcb-xfixes0-dev
