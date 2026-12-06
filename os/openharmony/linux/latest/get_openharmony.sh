@@ -66,7 +66,12 @@ APT_PKGS="git git-lfs curl wget unzip zip rsync ccache bc cpio m4 flex bison lib
   libelf-dev libncurses5-dev libgl1-mesa-dev libc6-dev-i386 lib32z1-dev
   dosfstools mtools gcc-multilib genext2fs device-tree-compiler u-boot-tools
   mtd-utils lz4 liblz4-tool e2fsprogs xz-utils bzip2
-  f2fs-tools squashfs-tools android-sdk-libsparse-utils"
+  f2fs-tools squashfs-tools android-sdk-libsparse-utils
+  libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev libx11-dev libx11-xcb-dev
+  libxext-dev libxrender-dev libxfixes-dev libxkbcommon-dev libwayland-dev
+  libxcb1-dev libxcb-icccm4-dev libxcb-image0-dev libxcb-keysyms1-dev
+  libxcb-randr0-dev libxcb-render-util0-dev libxcb-shape0-dev libxcb-xfixes0-dev
+  libgl1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev libasound2-dev"
 for pkg in ${APT_PKGS}; do
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${pkg}" >/tmp/apt.log 2>&1 \
     || log "WARN: apt 装 ${pkg} 失败（$(grep -m1 -E 'E: |Unable to locate' /tmp/apt.log || echo 未知原因)）"
@@ -182,6 +187,23 @@ need_free 30 "build.sh"
 # rk3568_mini_system 的 vendor 配置里写了 feature `is_support_boot_animation`，
 # 但 6.1-Release 的 rockchip_products bundle.json 没定义它，hb 会直接抛
 # OHOSException 2006。上游配置和部件不同步，这里就地删掉这条 feature。
+# productdefine/common/inherit/ipcamera.json 里列了 thirdparty/libsnd 组件，
+# 但 6.1-Release 的源码树里没有任何 bundle 声明 component libsnd（LOAD 阶段
+# 直接 "find component libsnd failed"）。产品配置先剔掉，避免整份构建立刻失败。
+IPCAM_INHERIT="${OH_WORK_DIR}/productdefine/common/inherit/ipcamera.json"
+if [ -f "${IPCAM_INHERIT}" ]; then
+  log "剔除 ipcamera inherit 中未定义的组件：libsnd"
+  python3 - "${IPCAM_INHERIT}" <<'PY'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p, encoding='utf-8'))
+for sub in d.get('subsystems', []):
+    if isinstance(sub.get('components'), list):
+        sub['components'] = [c for c in sub['components']
+                             if c.get('component') != 'libsnd']
+json.dump(d, open(p, 'w', encoding='utf-8'), indent=2, ensure_ascii=False)
+PY
+fi
 PRODUCT_CONFIG="${OH_WORK_DIR}/vendor/hihope/${PRODUCT}/config.json"
 if [ -f "${PRODUCT_CONFIG}" ] && grep -q 'is_support_boot_animation' "${PRODUCT_CONFIG}"; then
   log "剔除 ${PRODUCT} 配置中未定义的 feature：is_support_boot_animation"
