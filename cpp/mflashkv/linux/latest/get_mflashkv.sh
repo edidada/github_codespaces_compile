@@ -124,13 +124,16 @@ fi
 KO_OK=0
 if [ -d "${KDIR}" ]; then
   # OFED 置空 -> 走内核自带 rdma/ib_verbs.h，不依赖 Mellanox OFED 树
-  if make -C target TRANSPORT=verbs OFED= ; then
+  if make -C target TRANSPORT=verbs OFED= >"${WORK}/kernel_module.log" 2>&1 ; then
     KO_OK=1
+    log "内核模块 mflashkv_target.ko 编译成功"
   else
-    log "WARN: 内核模块编译失败（内核 API 与上游不匹配属预期）"
+    log "WARN: 内核模块编译失败（上游用 OFED 专有 API，内核自带 rdma 头签名不同）"
+    tail -20 "${WORK}/kernel_module.log" || true
   fi
 else
   log "WARN: 没有匹配 $(uname -r) 的内核 build tree，跳过 .ko"
+  echo "no kernel build tree for $(uname -r)" > "${WORK}/kernel_module.log"
 fi
 # target_ctl 不依赖内核头，单独编，必须成功
 gcc -std=gnu11 -O2 -Wall -Wextra -Iinclude target/target_ctl.c -o "${WORK}/target_ctl"
@@ -142,6 +145,7 @@ if [ "${CUDA_OK}" = "1" ]; then
   cp -f "${CUDA_BUILD}"/*.a "${CUDA_BUILD}"/read "${CUDA_BUILD}"/write "${ARTIFACT_DIR}/cuda/" 2>/dev/null || true
 fi
 cp -f "${WORK}/target_ctl" "${ARTIFACT_DIR}/" 2>/dev/null || true
+cp -f "${WORK}/kernel_module.log" "${ARTIFACT_DIR}/" 2>/dev/null || true
 [ "${KO_OK}" = "1" ] && cp -f target/mflashkv_target.ko "${ARTIFACT_DIR}/" || true
 cp -f README.md API_IOLINK.md DESIGN.md "${ARTIFACT_DIR}/" 2>/dev/null || true
 cp -f src/cuda/Makefile "${ARTIFACT_DIR}/cuda/" 2>/dev/null || true
