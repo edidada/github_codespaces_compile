@@ -25,7 +25,7 @@ log "安装构建依赖"
 sudo apt-get update -qq
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
   build-essential autoconf automake perl \
-  asciidoc xmlto texinfo groff-base \
+  asciidoc xmlto docbook-xsl xsltproc libxml2-utils texinfo groff-base \
   zip unzip xz-utils bzip2 >/dev/null
 log "gcc: $(gcc -dumpversion) / perl: $(perl -e 'print $^V')"
 
@@ -54,9 +54,21 @@ log "configure"
 log "make -j$(nproc) all"
 make -j"$(nproc)" all
 
-# 文档依赖 asciidoc/xmlto，版本差异常出噪声，失败不致命
-log "make doc（失败不致命）"
+# 手册：man 页只需要 asciidoc+xmlto，必做；HTML/txt/PDF 走 doc/Makefile，
+# PDF 要 dblatex(TeX)，runner 上不值当，允许失败
+log "构建 man 页"
+MAN_OK=0
+if make manpages >"${WORK}/man.log" 2>&1; then
+  MAN_OK=1
+  log "nasm.1 / ndisasm.1 生成成功"
+else
+  log "WARN: man 页生成失败，见 man.log"
+  tail -8 "${WORK}/man.log" || true
+fi
+
+log "make doc（HTML/txt，PDF 需要 TeX，失败不致命）"
 make doc >"${WORK}/doc.log" 2>&1 || log "WARN: 文档构建失败，见 doc.log"
+tail -8 "${WORK}/doc.log" 2>/dev/null || true
 
 # ---------------------------------------------------------------- 4. 验证
 log "官方 test 套件 make test"
@@ -98,11 +110,18 @@ for t in rdoff/rdf2bin rdoff/rdf2com rdoff/rdf2ihx rdoff/rdf2ith rdoff/rdf2srec 
          rdoff/rdfdump rdoff/ldrdf rdoff/rdflib rdoff/rdx; do
   [ -f "$t" ] && cp -f "$t" "${ARTIFACT_DIR}/rdoff/"
 done
-cp -f doc/nasm.1 doc/ndisasm.1 "${ARTIFACT_DIR}/man/" 2>/dev/null || true
-cp -f doc/nasmdoc.pdf "${ARTIFACT_DIR}/docs/" 2>/dev/null || true
+[ -z "$(ls -A "${ARTIFACT_DIR}/rdoff" 2>/dev/null)" ] && rmdir "${ARTIFACT_DIR}/rdoff" 2>/dev/null || true
+for m in nasm.1 ndisasm.1; do
+  for cand in "$m" "doc/$m"; do
+    [ -f "$cand" ] && { cp -f "$cand" "${ARTIFACT_DIR}/man/"; break; }
+  done
+done
+for f in doc/nasmdoc.pdf doc/nasmdoc.txt doc/html/nasm00.html; do
+  [ -f "$f" ] && cp -f "$f" "${ARTIFACT_DIR}/docs/"
+done
 cp -f doc/*.html "${ARTIFACT_DIR}/docs/" 2>/dev/null || true
 cp -f CHANGES LICENSE README.md "${ARTIFACT_DIR}/" 2>/dev/null || true
-cp -f "${WORK}/test.log" "${WORK}/doc.log" "${WORK}/smoke.dis" "${ARTIFACT_DIR}/" 2>/dev/null || true
+cp -f "${WORK}/test.log" "${WORK}/doc.log" "${WORK}/man.log" "${WORK}/smoke.dis" "${ARTIFACT_DIR}/" 2>/dev/null || true
 
 "${ARTIFACT_DIR}/bin/nasm" -v >"${ARTIFACT_DIR}/VERSION.txt"
 {
@@ -111,6 +130,7 @@ cp -f "${WORK}/test.log" "${WORK}/doc.log" "${WORK}/smoke.dis" "${ARTIFACT_DIR}/
   echo "build_host=$(uname -s)-$(uname -m) glibc=$(ldd --version | head -1 | awk '{print $NF}')"
   echo "gcc=$(gcc --version | head -1)"
   echo "test_ok=${TEST_OK}"
+  echo "manpages_ok=${MAN_OK}"
   echo "smoke=elf64 assemble + ndisasm disassemble ok"
 } >>"${ARTIFACT_DIR}/VERSION.txt"
 
