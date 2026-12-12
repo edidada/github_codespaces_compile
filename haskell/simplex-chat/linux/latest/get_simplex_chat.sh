@@ -37,16 +37,17 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
   llvm llvm-dev cmake sqlite3 libsqlite3-dev libpq-dev \
   strip-nondeterminism patchelf zip unzip xz-utils file >/dev/null
 
-log "安装 GHC ${GHC_VER} + cabal ${CABAL_VER}（ghcup 非交互）"
-export BOOTSTRAP_HASKELL_NONINTERACTIVE=1
-export BOOTSTRAP_HASKELL_GHC_VERSION="${GHC_VER}"
-export BOOTSTRAP_HASKELL_CABAL_VERSION="${CABAL_VER}"
-export BOOTSTRAP_HASKELL_INSTALL_NO_STACK=1
-export BOOTSTRAP_HASKELL_ADJUST_BASHRC=0
-if ! command -v ghc >/dev/null 2>&1 || ! ghc --version 2>/dev/null | grep -q "${GHC_VER}"; then
-  curl --proto '=https' --tlsv1.2 -sSf https://get-ghcup.haskell.org | sh
-fi
+log "安装 GHC ${GHC_VER} + cabal ${CABAL_VER}（ghcup 二进制直装，不用带交互的 bootstrap 脚本）"
+mkdir -p "${HOME}/.ghcup/bin"
 export PATH="${HOME}/.ghcup/bin:${HOME}/.cabal/bin:${PATH}"
+if ! command -v ghc >/dev/null 2>&1 || ! ghc --version 2>/dev/null | grep -q "${GHC_VER}"; then
+  curl -sSfL "https://downloads.haskell.org/~ghcup/0.2.6.2/x86_64-linux-ghcup-0.2.6.2" \
+    -o "${HOME}/.ghcup/bin/ghcup" \
+    || curl -sSfL "https://downloads.haskell.org/~ghcup/x86_64-linux-ghcup" -o "${HOME}/.ghcup/bin/ghcup"
+  chmod +x "${HOME}/.ghcup/bin/ghcup"
+  ghcup install ghc "${GHC_VER}" --set
+  ghcup install cabal "${CABAL_VER}" --set
+fi
 hash -r
 ghc --version
 cabal --version
