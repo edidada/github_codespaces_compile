@@ -69,9 +69,14 @@ EOF
 log "cabal update"
 cabal update
 
-log "cabal build（四个可执行）"
+log "cabal build（默认配置：smp-server / xftp / xftp-server）"
 cabal build -j --disable-tests --disable-benchmarks \
-  exe:smp-server exe:ntf-server exe:xftp exe:xftp-server 2>&1 | tail -60
+  exe:smp-server exe:xftp exe:xftp-server 2>&1 | tail -60
+
+# ntf-server 在 simplexmq.cabal 里只有 flag(server_postgres) 打开时才 buildable，需单独一轮
+log "cabal build（-fserver_postgres：ntf-server）"
+cabal build -j --disable-tests --disable-benchmarks -fserver_postgres \
+  exe:ntf-server 2>&1 | tail -60
 
 # ---------------------------------------------------------------- 4. 收产物
 log "收集产物"
