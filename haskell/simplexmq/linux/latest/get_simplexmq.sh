@@ -52,7 +52,9 @@ cabal --version
 mkdir -p "${WORK}"
 if [ ! -d "${SRC_DIR}/.git" ]; then
   rm -rf "${SRC_DIR}"
-  git -c core.autocrlf=false clone --depth 1 --branch "${SIMPLEX_REF}" "${REPO_URL}" "${SRC_DIR}"
+  git -c core.autocrlf=false clone --depth 1 --recurse-submodules --shallow-submodules \
+    --branch "${SIMPLEX_REF}" "${REPO_URL}" "${SRC_DIR}"
+  git -C "${SRC_DIR}" submodule update --init --recursive
 fi
 cd "${SRC_DIR}"
 SIMPLEX_VERSION="$(sed -n 's/^version:[[:space:]]*//p' simplexmq.cabal | head -1 | tr -d ' ')"
