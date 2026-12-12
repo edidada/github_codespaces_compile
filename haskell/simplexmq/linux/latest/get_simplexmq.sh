@@ -85,7 +85,12 @@ log "收集产物"
 rm -rf "${ARTIFACT_DIR}"
 mkdir -p "${ARTIFACT_DIR}/bin" "${ARTIFACT_DIR}/config"
 for b in ${BINS}; do
-  src="$(cabal list-bin "exe:${b}")"
+  # ntf-server 只有 -fserver_postgres 时才是 buildable，list-bin 必须带同一个 flag
+  if [ "${b}" = "ntf-server" ]; then
+    src="$(cabal list-bin -fserver_postgres "exe:${b}")"
+  else
+    src="$(cabal list-bin "exe:${b}")"
+  fi
   cp "${src}" "${ARTIFACT_DIR}/bin/${b}"
   chmod +x "${ARTIFACT_DIR}/bin/${b}"
   strip --strip-debug "${ARTIFACT_DIR}/bin/${b}" 2>/dev/null || strip-nondeterminism "${ARTIFACT_DIR}/bin/${b}" || true
