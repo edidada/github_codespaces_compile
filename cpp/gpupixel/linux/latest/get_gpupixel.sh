@@ -40,7 +40,7 @@ cmake --build "$WORK_DIR/build" -j"$(nproc)"
 echo "==== 4. 安装到前缀并打包 ===="
 cmake --install "$WORK_DIR/build" --prefix "$WORK_DIR/install"
 tar czf "$ART_DIR/gpupixel-install.tar.gz" -C "$WORK_DIR/install" .
-tar tzf "$ART_DIR/gpupixel-install.tar.gz" | head -n 25
+tar tzf "$ART_DIR/gpupixel-install.tar.gz" | head -n 25 || true
 
 echo "==== 5. 归档 ===="
 [ -n "$(ls -A "$ART_DIR" 2>/dev/null)" ] || die "产物目录为空"
