@@ -38,7 +38,6 @@ if ! xcodebuild -project framework/GPUImageMac.xcodeproj -target GPUImage -confi
   cp "$LOG_DIR/xcodebuild.log" "$ART_DIR/xcodebuild.log"
   die "xcodebuild failed"
 fi
-[ "$rc" -eq 0 ] || die "xcodebuild 失败（rc=$rc）"
 echo "==== 3. 收集产出 framework ===="
 found=0
 while IFS= read -r fw; do
