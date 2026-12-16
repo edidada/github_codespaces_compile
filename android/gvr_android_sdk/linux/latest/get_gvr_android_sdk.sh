@@ -48,7 +48,7 @@ rc=$?
 set -e
 tail -n 60 "$LOG_DIR/gradle.log"
 cp "$LOG_DIR/gradle.log" "$ART_DIR/gradle.log"
-[ "$rc" -eq 0 ] || die "gradle 构建失败（rc=$rc）"
+[ "$rc" -eq 0 ] || die "gradle 构建失败（rc=${rc}）"
 
 echo "==== 4. 收集产物 ===="
 mkdir -p "$ART_DIR/apk"
