@@ -42,18 +42,18 @@ rc=$?
 set -e
 tail -n 40 "$LOG_DIR/pod.log"
 cp "$LOG_DIR/pod.log" "$ART_DIR/pod.log"
-[ "$rc" -eq 0 ] || die "pod install 失败（rc=$rc）"
+[ "$rc" -eq 0 ] || die "pod install 失败（rc=${rc}）"
 
 echo "==== 4. xcodebuild Panorama (iOS Simulator) ===="
 set +e
-xcodebuild -workspace Panorama.xcworkspace -scheme Panorama -configuration Release -sdk iphonesimulator \
-  -destination 'generic/platform=iOS Simulator' -derivedDataPath "$WORK_DIR/dd" \
+xcodebuild -workspace Panorama.xcworkspace -scheme Panorama -configuration Release -sdk iphoneos \
+  -destination 'generic/platform=iOS' -derivedDataPath "$WORK_DIR/dd" \
   IPHONEOS_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > "$LOG_DIR/xcodebuild.log" 2>&1
 rc=$?
 set -e
 tail -n 60 "$LOG_DIR/xcodebuild.log"
 cp "$LOG_DIR/xcodebuild.log" "$ART_DIR/xcodebuild.log"
-[ "$rc" -eq 0 ] || die "xcodebuild 失败（rc=$rc）"
+[ "$rc" -eq 0 ] || die "xcodebuild 失败（rc=${rc}）"
 
 echo "==== 5. 收集产物 ===="
 mkdir -p "$ART_DIR/app"
