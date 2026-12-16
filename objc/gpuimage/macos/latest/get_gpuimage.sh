@@ -33,12 +33,11 @@ log "commit=$COMMIT"
 echo "==== 2. xcodebuild 构建 GPUImage.framework (macOS) ===="
 xcodebuild -version
 xcodebuild -project framework/GPUImageMac.xcodeproj -list
-set +e
-xcodebuild -project framework/GPUImageMac.xcodeproj -target GPUImage -configuration Release -sdk macosx CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO MACOSX_DEPLOYMENT_TARGET=11.0 build > "$LOG_DIR/xcodebuild.log" 2>&1
-rc=$?
-set -e
-tail -n 40 "$LOG_DIR/xcodebuild.log"
-cp "$LOG_DIR/xcodebuild.log" "$ART_DIR/xcodebuild.log"
+if ! xcodebuild -project framework/GPUImageMac.xcodeproj -target GPUImage -configuration Release -sdk macosx CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO MACOSX_DEPLOYMENT_TARGET=11.0 build > "$LOG_DIR/xcodebuild.log" 2>&1; then
+  tail -n 40 "$LOG_DIR/xcodebuild.log"
+  cp "$LOG_DIR/xcodebuild.log" "$ART_DIR/xcodebuild.log"
+  die "xcodebuild failed"
+fi
 [ "$rc" -eq 0 ] || die "xcodebuild 失败（rc=$rc）"
 echo "==== 3. 收集产出 framework ===="
 found=0
