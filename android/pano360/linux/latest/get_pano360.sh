@@ -32,8 +32,12 @@ COMMIT="$(git rev-parse HEAD)"
 log "commit=$COMMIT"
 echo "==== 2. Gradle 构建 vrlib ===="
 java -version 2>&1 | head -n 2
-chmod +x gradlew
-./gradlew --no-daemon :vrlib:assembleRelease > "$LOG_DIR/gradle.log" 2>&1 || { tail -n 80 "$LOG_DIR/gradle.log"; die "gradle 构建失败"; }
+curl -fsSL -o /tmp/gradle-7.2-bin.zip https://services.gradle.org/distributions/gradle-7.2-bin.zip || die "gradle 下载失败"
+unzip -q -o /tmp/gradle-7.2-bin.zip -d /tmp || die "gradle 解压失败"
+export PATH=/tmp/gradle-7.2/bin:$PATH
+yes | sdkmanager --licenses >/dev/null 2>&1 || true
+sdkmanager "platforms;android-31" "build-tools;31.0.0" >/dev/null 2>&1 || true
+gradle --no-daemon :vrlib:assembleRelease > "$LOG_DIR/gradle.log" 2>&1 || { tail -n 80 "$LOG_DIR/gradle.log"; die "gradle 构建失败"; }
 cp "$LOG_DIR/gradle.log" "$ART_DIR/gradle.log"
 echo "==== 3. 收集 aar ===="
 mkdir -p "$ART_DIR/pano360"
