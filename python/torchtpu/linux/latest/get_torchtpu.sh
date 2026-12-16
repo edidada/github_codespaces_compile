@@ -103,6 +103,54 @@ log "commit=$COMMIT  version=${VERSION:-?}  bazel=${BAZEL_VER}"
 du -sh "$SRC_DIR" | sed 's/^/  src size: /'
 df -h / | sed -n '2p'
 
+echo "==== 2b. 修补过期的 torch 2.15.0 锁哈希 ===="
+# v0.2.0 打 tag 时 PyTorch 2.15.0 还是 RC，requirements_torch_2_15_0.txt 锁的是
+# /whl/test/cpu 里 RC 轮子的哈希；2026-10-28 正式版发布后同一文件名（2.15.0+cpu）
+# 的轮子内容变了，pip 校验时报 "THESE PACKAGES DO NOT MATCH THE HASHES"。
+# 上游 main 已重新 lock；这里对 v0.2.0 就地补上正式版 manylinux x86_64 轮子哈希
+# （来自 https://download.pytorch.org/whl/cpu/torch/），让 rules_python 正常拉轮子。
+TT_LOCK="requirements/requirements_torch_2_15_0.txt"
+if [ -f "$TT_LOCK" ] && ! grep -q 'f089c94912c955269a20e5fee6b6a371209b610849c9ece26e908a748d87a723' "$TT_LOCK"; then
+    python3 - "$TT_LOCK" <<'PY'
+import sys
+p = sys.argv[1]
+new_hashes = [
+    # torch-2.15.0+cpu cp311/cp312/cp313/cp314/cp314t manylinux_2_28_x86_64
+    "cee15855a32ad89a9bb27b8a9d6e07a859dcd2e11ed1b5561f3d6206e31a103b",
+    "0955c7e3446326293f48af18fad67872fa31dee5a36a87690eb9e5be8b465be3",
+    "0f6f69701b2d38ddc412364dfb92e2e13e74960d33fa3573b4930ced626e81c7",
+    "f089c94912c955269a20e5fee6b6a371209b610849c9ece26e908a748d87a723",
+    "17d66ae6f8a49d4dfca368b50b7dc15f7129175e80b4ae2832dfa0cce86d3159",
+]
+lines = open(p, encoding="utf-8").read().splitlines()
+start = next((i for i, l in enumerate(lines) if l.startswith("torch==")), None)
+if start is None:
+    sys.exit(0)
+end = start
+while end < len(lines) and lines[end].rstrip().endswith("\\"):
+    end += 1
+head = lines[start].rstrip().rstrip("\\").rstrip()
+hashes = []
+for l in lines[start + 1:end + 1]:
+    s = l.strip().rstrip("\\").strip()
+    if s.startswith("--hash="):
+        hashes.append(s[len("--hash="):])
+for h in new_hashes:
+    if ("sha256:" + h) not in hashes:
+        hashes.append("sha256:" + h)
+block = [head + " \\"]
+for i, h in enumerate(hashes):
+    block.append("    --hash=" + h + (" \\" if i < len(hashes) - 1 else ""))
+out = lines[:start] + block + lines[end + 1:]
+open(p, "w", encoding="utf-8").write("\n".join(out) + "\n")
+print(f"patched {p}: {len(hashes)} hashes")
+PY
+    log "已修补 $TT_LOCK（补入 torch 2.15.0+cpu 正式版轮子哈希）"
+else
+    log "$TT_LOCK 无需修补（已含正式版哈希或文件不存在）"
+fi
+grep -c 'hash=sha256' "$TT_LOCK" | sed 's/^/  tt_lock hashes: /' || true
+
 echo "==== 3. 拉构建镜像 ===="
 log "docker pull $TORCHTPU_BUILD_IMAGE"
 docker pull "$TORCHTPU_BUILD_IMAGE" >"$LOG_DIR/docker_pull.log" 2>&1 || {
