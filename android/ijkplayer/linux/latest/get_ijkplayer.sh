@@ -34,6 +34,7 @@ done
 curl -fsSL -o "$WORK_DIR/ndk.zip" https://dl.google.com/android/repository/android-ndk-r14b-linux-x86_64.zip || die "NDK 下载失败"
 unzip -q "$WORK_DIR/ndk.zip" -d "$WORK_DIR"
 export ANDROID_NDK="$WORK_DIR/android-ndk-r14b"
+export ANDROID_NDK_ROOT="$ANDROID_NDK"
 export ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
 ls "$ANDROID_NDK/ndk-build"
 
