@@ -40,9 +40,18 @@ echo "==== 3. CMake 配置与编译 ===="
 cmake -S . -B "$WORK_DIR/build" -DCMAKE_BUILD_TYPE=Release -DUSE_OPENVR=OFF
 cmake --build "$WORK_DIR/build" -j"$(nproc)"
 echo "==== 4. 收集产物 ===="
-mkdir -p "$ART_DIR/sview/bin"
-find "$WORK_DIR/build" -maxdepth 3 -type f -executable \( -name 'sview*' -o -name 'StImageViewer*' -o -name 'stviewer*' \) -exec cp {} "$ART_DIR/sview/bin/" \; || true
-ls -la "$ART_DIR/sview/bin"
+ls -la "$WORK_DIR/build"
+ls -la "$WORK_DIR/build/Release" 2>/dev/null || true
+mkdir -p "$ART_DIR/sview"
+if [ -d "$WORK_DIR/build/Release" ]; then
+  cp -a "$WORK_DIR/build/Release/." "$ART_DIR/sview/"
+else
+  die "未找到 build/Release 输出目录"
+fi
+COUNT=$(find "$ART_DIR/sview" -type f | wc -l)
+echo "collected files: $COUNT"
+[ "$COUNT" -gt 0 ] || die "sview 产物为空"
+ls -la "$ART_DIR/sview" | head -n 40
 
 echo "==== 5. 归档 ===="
 [ -n "$(ls -A "$ART_DIR" 2>/dev/null)" ] || die "产物目录为空"
