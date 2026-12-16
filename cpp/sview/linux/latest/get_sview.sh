@@ -33,7 +33,9 @@ COMMIT="$(git rev-parse HEAD)"
 log "commit=$COMMIT"
 echo "==== 2. 安装依赖 ===="
 sudo apt-get update -qq
-sudo apt-get install -y -qq libgtk2.0-dev libgl1-mesa-dev libglu1-mesa-dev libdbus-1-dev pkg-config libx11-dev libxi-dev libxext-dev libxmu-dev libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libjpeg-dev libpng-dev libegl1-mesa-dev libglew-dev || true
+for pkg in libgtk2.0-dev libgl1-mesa-dev libglu1-mesa-dev libdbus-1-dev pkg-config libx11-dev libxi-dev libxext-dev libxmu-dev libavcodec-dev libavformat-dev libavutil-dev libavdevice-dev libswscale-dev libswresample-dev libjpeg-dev libpng-dev libegl1-mesa-dev libglew-dev; do
+  sudo apt-get install -y -qq "$pkg" || echo "WARN: apt $pkg failed"
+done
 echo "==== 3. CMake 配置与编译 ===="
 cmake -S . -B "$WORK_DIR/build" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$WORK_DIR/build" -j"$(nproc)"
