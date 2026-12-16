@@ -13,7 +13,7 @@ die() { echo "FATAL: $*" >&2; exit 1; }
 
 echo "==== 0. 宿主环境 ===="
 uname -a
-echo "nproc=$(nproc)"
+echo "cpus=$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
 df -h / | sed -n '1,2p'
 
 rm -rf "$WORK_DIR"
