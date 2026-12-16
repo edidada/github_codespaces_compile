@@ -47,7 +47,7 @@ rc=$?
 set -e
 tail -n 40 "$LOG_DIR/bazel.log"
 cp "$LOG_DIR/bazel.log" "$ART_DIR/bazel.log"
-[ "$rc" -eq 0 ] || die "bazel 构建失败（rc=$rc）"
+[ "$rc" -eq 0 ] || die "bazel 构建失败（rc=${rc}）"
 
 echo "==== 4. 收集产物 ===="
 mkdir -p "$ART_DIR/mediapipe/bin"
