@@ -39,11 +39,11 @@ ls "$ANDROID_NDK/ndk-build"
 
 echo "==== 3. init-android.sh ===="
 set +e
-sh init-android.sh > "$LOG_DIR/init.log" 2>&1
+bash init-android.sh > "$LOG_DIR/init.log" 2>&1
 rc=$?
 set -e
 tail -n 30 "$LOG_DIR/init.log"
-[ "$rc" -eq 0 ] || die "init-android.sh 失败（rc=$rc）"
+[ "$rc" -eq 0 ] || die "init-android.sh 失败（rc=${rc}）"
 
 echo "==== 4. 编译 ffmpeg (arm64) ===="
 cd android/contrib
@@ -53,7 +53,7 @@ rc=$?
 set -e
 tail -n 50 "$LOG_DIR/ffmpeg.log"
 cp "$LOG_DIR/ffmpeg.log" "$ART_DIR/ffmpeg.log"
-[ "$rc" -eq 0 ] || die "ffmpeg arm64 编译失败（rc=$rc）"
+[ "$rc" -eq 0 ] || die "ffmpeg arm64 编译失败（rc=${rc}）"
 
 echo "==== 5. 编译 ijkplayer (arm64) ===="
 cd "$SRC_DIR/android"
@@ -63,7 +63,7 @@ rc=$?
 set -e
 tail -n 50 "$LOG_DIR/ijk.log"
 cp "$LOG_DIR/ijk.log" "$ART_DIR/ijk.log"
-[ "$rc" -eq 0 ] || die "ijkplayer arm64 编译失败（rc=$rc）"
+[ "$rc" -eq 0 ] || die "ijkplayer arm64 编译失败（rc=${rc}）"
 
 echo "==== 6. 收集产物 ===="
 mkdir -p "$ART_DIR/ijkplayer"
