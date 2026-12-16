@@ -37,7 +37,7 @@ cmake --build "$WORK_DIR/build" -j"$(nproc)"
 echo "==== 3. 安装到前缀并打包 ===="
 cmake --install "$WORK_DIR/build" --prefix "$WORK_DIR/install"
 tar czf "$ART_DIR/ncnn-install.tar.gz" -C "$WORK_DIR/install" .
-tar tzf "$ART_DIR/ncnn-install.tar.gz" | head -n 20
+tar tzf "$ART_DIR/ncnn-install.tar.gz" | head -n 20 || true
 
 echo "==== 5. 归档 ===="
 [ -n "$(ls -A "$ART_DIR" 2>/dev/null)" ] || die "产物目录为空"
