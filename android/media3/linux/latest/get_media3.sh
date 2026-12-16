@@ -45,14 +45,15 @@ rc=$?
 set -e
 tail -n 60 "$LOG_DIR/gradle.log"
 cp "$LOG_DIR/gradle.log" "$ART_DIR/gradle.log"
-[ "$rc" -eq 0 ] || die "gradle 构建失败（rc=$rc）"
+[ "$rc" -eq 0 ] || die "gradle 构建失败（rc=${rc}）"
 
 echo "==== 4. 收集产物 ===="
 mkdir -p "$ART_DIR/aar"
-cnt=$(find libraries -path '*/build/outputs/aar/*.aar' -type f | wc -l)
+find . -maxdepth 5 -name '*.aar' -type f | head -n 40
+cnt=$(find . -name '*.aar' -type f | wc -l)
 echo "found aar: $cnt"
 [ "$cnt" -gt 0 ] || die "未找到 aar 产物"
-find libraries -path '*/build/outputs/aar/*.aar' -type f -exec cp {} "$ART_DIR/aar/" \;
+find . -name '*.aar' -type f -exec cp {} "$ART_DIR/aar/" \;
 ls -lh "$ART_DIR/aar/" | head -n 40
 
 echo "==== 5. 归档 ===="
