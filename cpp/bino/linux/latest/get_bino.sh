@@ -33,9 +33,9 @@ COMMIT="$(git rev-parse HEAD)"
 log "commit=$COMMIT"
 echo "==== 2. 安装 Qt6 依赖 ===="
 sudo apt-get update -qq
-sudo apt-get install -y -qq qt6-base-dev qt6-multimedia-dev qt6-l10n-tools libgl1-mesa-dev || {
-  sudo apt-get install -y -qq qt6-base-dev qt6-multimedia-dev qttools6-dev-tools libgl1-mesa-dev || true
-}
+for pkg in qt6-base-dev qt6-multimedia-dev qt6-l10n-tools qt6-tools-dev qt6-tools-dev-tools qttools6-dev-tools libgl1-mesa-dev; do
+  sudo apt-get install -y -qq "$pkg" || echo "WARN: apt $pkg failed"
+done
 echo "==== 3. CMake 配置与编译 ===="
 cmake -S . -B "$WORK_DIR/build" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$WORK_DIR/build" -j"$(nproc)"
