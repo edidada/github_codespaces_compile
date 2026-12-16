@@ -36,7 +36,7 @@ node --version; npm --version
 corepack enable
 yarn --version
 (yarn install --immutable || yarn install)
-yarn workspace @photo-sphere-viewer/core build
+yarn workspace @photo-sphere-viewer/core build || (cd packages/core && npx --yes tsup)
 echo "==== 3. 收集产物 ===="
 mkdir -p "$ART_DIR/photo-sphere-viewer-core"
 cp -r packages/core/dist/* "$ART_DIR/photo-sphere-viewer-core/"
