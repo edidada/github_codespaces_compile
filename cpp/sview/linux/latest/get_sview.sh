@@ -37,7 +37,7 @@ for pkg in libgtk2.0-dev libgl1-mesa-dev libglu1-mesa-dev libdbus-1-dev pkg-conf
   sudo apt-get install -y -qq "$pkg" || echo "WARN: apt $pkg failed"
 done
 echo "==== 3. CMake 配置与编译 ===="
-cmake -S . -B "$WORK_DIR/build" -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B "$WORK_DIR/build" -DCMAKE_BUILD_TYPE=Release -DUSE_OPENVR=OFF
 cmake --build "$WORK_DIR/build" -j"$(nproc)"
 echo "==== 4. 收集产物 ===="
 mkdir -p "$ART_DIR/sview/bin"
