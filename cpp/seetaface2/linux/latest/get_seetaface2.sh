@@ -31,8 +31,11 @@ git -c core.autocrlf=false clone --quiet --depth=1  --branch "$REF" "$REPO_URL" 
 cd "$SRC_DIR"
 COMMIT="$(git rev-parse HEAD)"
 log "commit=$COMMIT"
-echo "==== 2. CMake 配置与编译 ===="
-cmake -S . -B "$WORK_DIR/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+echo "==== 2. 安装 OpenCV 依赖（examples 需要） ===="
+sudo apt-get update -qq
+sudo apt-get install -y -qq libopencv-dev
+echo "==== 2b. CMake 配置与编译 ===="
+cmake -S . -B "$WORK_DIR/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DBUILD_EXAMPLE=OFF
 cmake --build "$WORK_DIR/build" -j"$(nproc)"
 echo "==== 3. 收集产物 ===="
 mkdir -p "$ART_DIR/seetaface2/lib" "$ART_DIR/seetaface2/include"
