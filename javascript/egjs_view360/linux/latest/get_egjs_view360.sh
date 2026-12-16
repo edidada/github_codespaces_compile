@@ -33,7 +33,7 @@ COMMIT="$(git rev-parse HEAD)"
 log "commit=$COMMIT"
 echo "==== 2. 安装依赖并构建 bundles ===="
 node --version; npm --version
-npm install --no-audit --no-fund --ignore-scripts
+npm install --no-audit --no-fund --ignore-scripts --legacy-peer-deps
 cd packages/view360
 npx rollup -c
 echo "==== 3. 收集产物 ===="
