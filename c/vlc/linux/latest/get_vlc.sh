@@ -49,7 +49,7 @@ fi
 tail -n 40 "$LOG_DIR/configure.log" 2>/dev/null || tail -n 40 "$LOG_DIR/bootstrap.log"
 cp "$LOG_DIR/configure.log" "$ART_DIR/configure.log" 2>/dev/null || cp "$LOG_DIR/bootstrap.log" "$ART_DIR/bootstrap.log"
 set -e
-[ "$rc" -eq 0 ] || die "configure 失败（rc=$rc）"
+[ "$rc" -eq 0 ] || die "configure 失败（rc=${rc}）"
 
 echo "==== 4. make ===="
 set +e
@@ -58,7 +58,7 @@ rc=$?
 set -e
 tail -n 50 "$LOG_DIR/make.log"
 cp "$LOG_DIR/make.log" "$ART_DIR/make.log"
-[ "$rc" -eq 0 ] || die "make 失败（rc=$rc）"
+[ "$rc" -eq 0 ] || die "make 失败（rc=${rc}）"
 
 echo "==== 5. 收集产物 ===="
 mkdir -p "$ART_DIR/vlc/bin" "$ART_DIR/vlc/lib"
