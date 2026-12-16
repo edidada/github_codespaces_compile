@@ -32,7 +32,7 @@ python -m compileall -q apps xlib modelhub main.py > "$LOG_DIR/compileall.log" 2
 rc=$?
 set -e
 cat "$LOG_DIR/compileall.log"
-[ "$rc" -eq 0 ] || die "compileall 失败（rc=$rc）"
+[ "$rc" -eq 0 ] || die "compileall 失败（rc=${rc}）"
 
 echo "==== 3. 官方 Windows 便携版构建 ===="
 set +e
@@ -44,7 +44,7 @@ set -e
 tail -n 60 "$LOG_DIR/builder.log"
 cp "$LOG_DIR/builder.log" "$ART_DIR/builder.log"
 if [ "$rc" -ne 0 ]; then
-  die "WindowsBuilder 失败（rc=$rc）"
+  die "WindowsBuilder 失败（rc=${rc}）"
 fi
 
 echo "==== 4. 收集产物 ===="
