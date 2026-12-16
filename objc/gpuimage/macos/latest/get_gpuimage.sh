@@ -32,9 +32,9 @@ COMMIT="$(git rev-parse HEAD)"
 log "commit=$COMMIT"
 echo "==== 2. xcodebuild 构建 GPUImage.framework (macOS) ===="
 xcodebuild -version
-xcodebuild -project framework/GPUImage.xcodeproj -list
+xcodebuild -project framework/GPUImageMac.xcodeproj -list
 set +e
-xcodebuild -project framework/GPUImage.xcodeproj -target GPUImage -configuration Release -sdk macosx CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > "$LOG_DIR/xcodebuild.log" 2>&1
+xcodebuild -project framework/GPUImageMac.xcodeproj -target GPUImage -configuration Release -sdk macosx CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > "$LOG_DIR/xcodebuild.log" 2>&1
 rc=$?
 set -e
 tail -n 40 "$LOG_DIR/xcodebuild.log"
