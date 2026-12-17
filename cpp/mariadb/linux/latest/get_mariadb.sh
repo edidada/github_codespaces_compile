@@ -90,15 +90,16 @@ echo "== install MariaDB =="
 cmake --install "$BUILD_DIR"
 
 echo "== verify binaries =="
-for bin in "$PREFIX/sbin/mariadbd" "$PREFIX/bin/mariadb" "$PREFIX/bin/mariadb-install-db" "$PREFIX/bin/mariadb-dump"; do
+export LD_LIBRARY_PATH="$PREFIX/lib:$PREFIX/lib/mariadb:${LD_LIBRARY_PATH:-}"
+for bin in "$PREFIX/bin/mariadbd" "$PREFIX/bin/mariadb" "$PREFIX/scripts/mariadb-install-db" "$PREFIX/bin/mariadb-dump"; do
   if [ ! -e "$bin" ]; then
     echo "missing binary: $bin"
     exit 1
   fi
 done
-"$PREFIX/sbin/mariadbd" --version | tee "$ART_DIR/MARIADB_VERSION.txt"
+"$PREFIX/bin/mariadbd" --version | tee "$ART_DIR/MARIADB_VERSION.txt"
 "$PREFIX/bin/mariadb" --version
-file "$PREFIX/sbin/mariadbd"
+file "$PREFIX/bin/mariadbd"
 
 echo "== collect artifacts =="
 tar -czf "$ART_DIR/mariadb-${MARIADB_VERSION}-linux-x64.tar.gz" -C "$PREFIX" .
