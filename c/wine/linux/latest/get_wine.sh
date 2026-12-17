@@ -33,6 +33,7 @@ sudo apt-get update
 sudo apt-get install -y --no-install-recommends \
   ca-certificates git file xz-utils \
   build-essential gcc g++ make pkg-config autoconf automake libtool flex bison gettext \
+  gcc-mingw-w64-x86-64 \
   libfreetype-dev libfontconfig-dev \
   libx11-dev libxext-dev libxrandr-dev libxrender-dev libxfixes-dev \
   libxcursor-dev libxi-dev libxinerama-dev libxcomposite-dev libxshmfence-dev \
@@ -48,7 +49,7 @@ echo "wine commit: $(git rev-parse HEAD)"
 
 echo "== configure Wine (x86_64 only) =="
 cd "$BUILD_DIR"
-"$SRC_DIR/configure" \
+x86_64_CC=x86_64-w64-mingw32-gcc "$SRC_DIR/configure" \
   --prefix="$PREFIX" \
   --enable-archs=x86_64 \
   --disable-tests \
