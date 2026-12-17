@@ -60,11 +60,16 @@ cat > .config <<'EOF'
 CONFIG_TARGET_x86=y
 CONFIG_TARGET_x86_64=y
 CONFIG_TARGET_x86_64_Generic=y
+CONFIG_VERSION_FILENAMES=y
 CONFIG_SDK=y
 EOF
 make defconfig
 if ! grep -q '^CONFIG_SDK=y' .config; then
   echo "CONFIG_SDK is not enabled after defconfig"
+  exit 1
+fi
+if ! grep -q '^CONFIG_VERSION_FILENAMES=y' .config; then
+  echo "CONFIG_VERSION_FILENAMES is not enabled after defconfig"
   exit 1
 fi
 
@@ -88,10 +93,14 @@ fi
 echo "SDK_FILE=$SDK_FILE"
 ls -lh "$SDK_FILE"
 file "$SDK_FILE"
-if ! tar -I zstd -tf "$SDK_FILE" | grep -q '/Makefile$'; then
+tar -I zstd -tf "$SDK_FILE" > "$WORK_DIR/sdk_files.txt"
+if ! grep -q '/Makefile$' "$WORK_DIR/sdk_files.txt"; then
   echo "SDK archive content check failed"
+  head -n 20 "$WORK_DIR/sdk_files.txt" || true
   exit 1
 fi
+echo "SDK archive entries: $(wc -l < "$WORK_DIR/sdk_files.txt")"
+head -n 5 "$WORK_DIR/sdk_files.txt" || true
 
 echo "== collect artifacts =="
 cp -p "$SDK_FILE" "$ART_DIR/"
