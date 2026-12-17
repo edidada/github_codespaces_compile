@@ -17,10 +17,10 @@ echo "cpus=$(nproc)"
 free -h
 df -h /
 
-echo "== resolve latest Wine stable tag =="
+echo "== resolve latest Wine stable release tag =="
 WINE_TAG="$(git ls-remote --tags --refs https://github.com/wine-mirror/wine.git \
   | sed 's#.*refs/tags/##' \
-  | grep -E '^wine-[0-9]+\.[0-9]+$' \
+  | grep -E '^wine-[0-9]+\.0$' \
   | sort -V | tail -1)"
 if [ -z "$WINE_TAG" ]; then
   echo "failed to resolve Wine tag"
