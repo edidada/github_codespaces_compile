@@ -45,7 +45,6 @@ echo "== clone Wine =="
 git clone --depth 1 --branch "$WINE_TAG" https://github.com/wine-mirror/wine.git "$SRC_DIR"
 cd "$SRC_DIR"
 echo "wine commit: $(git rev-parse HEAD)"
-./autogen.sh
 
 echo "== configure Wine (x86_64 only) =="
 cd "$BUILD_DIR"
