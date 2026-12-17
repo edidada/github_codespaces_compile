@@ -60,16 +60,11 @@ cat > .config <<'EOF'
 CONFIG_TARGET_x86=y
 CONFIG_TARGET_x86_64=y
 CONFIG_TARGET_x86_64_Generic=y
-CONFIG_VERSION_FILENAMES=y
 CONFIG_SDK=y
 EOF
 make defconfig
 if ! grep -q '^CONFIG_SDK=y' .config; then
   echo "CONFIG_SDK is not enabled after defconfig"
-  exit 1
-fi
-if ! grep -q '^CONFIG_VERSION_FILENAMES=y' .config; then
-  echo "CONFIG_VERSION_FILENAMES is not enabled after defconfig"
   exit 1
 fi
 
@@ -93,6 +88,13 @@ fi
 echo "SDK_FILE=$SDK_FILE"
 ls -lh "$SDK_FILE"
 file "$SDK_FILE"
+SDK_BASE="$(basename "$SDK_FILE")"
+if [[ "$SDK_BASE" != "openwrt-sdk-${OPENWRT_VERSION}-"* ]]; then
+  VERSIONED_NAME="openwrt-sdk-${OPENWRT_VERSION}-${SDK_BASE#openwrt-sdk-}"
+  cp -p "$SDK_FILE" "$WORK_DIR/$VERSIONED_NAME"
+  SDK_FILE="$WORK_DIR/$VERSIONED_NAME"
+  echo "Renamed artifact to $VERSIONED_NAME"
+fi
 tar -I zstd -tf "$SDK_FILE" > "$WORK_DIR/sdk_files.txt"
 if ! grep -q '/Makefile$' "$WORK_DIR/sdk_files.txt"; then
   echo "SDK archive content check failed"
