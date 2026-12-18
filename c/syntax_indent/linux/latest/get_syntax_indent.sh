@@ -18,7 +18,7 @@ echo "==> source commit: $COMMIT"
 
 # The upstream Makefile runs `mkdir build`, but a tracked build/ directory exists.
 rm -rf build
-make TARGET
+make TARGET CFLAGS="-I include/ -fcommon"
 test -x build/lex
 test -x build/syntax
 cp -a build/lex build/syntax "$ARTIFACT_DIR/"
