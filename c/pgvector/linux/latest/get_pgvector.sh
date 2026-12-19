@@ -21,15 +21,23 @@ pg_config --version 2>/dev/null || true
 
 echo "==== 1. 安装 PostgreSQL 开发环境 ===="
 sudo apt-get update -qq
-sudo apt-get install -y --no-install-recommends build-essential postgresql postgresql-server-dev-all
-if command -v pg_config >/dev/null 2>&1; then
-  PG_CONFIG="$(command -v pg_config)"
-else
-  PG_CONFIG="$(find /usr/lib/postgresql -type f -name pg_config | sort -V | tail -n 1)"
+sudo apt-get install -y --no-install-recommends build-essential
+if ! command -v pg_config >/dev/null 2>&1; then
+  sudo apt-get install -y --no-install-recommends postgresql postgresql-server-dev-all
 fi
-[ -x "$PG_CONFIG" ] || { echo "FATAL: 未找到 pg_config" >&2; exit 1; }
+PG_CONFIG="$(command -v pg_config)"
 pg_version="$("$PG_CONFIG" --version)"
 pg_major="$("$PG_CONFIG" --version | sed -E 's/^PostgreSQL ([0-9]+).*/\1/')"
+# runner 预装的是 PGDG PostgreSQL（如 16.16），不能装 Ubuntu 源里的
+# postgresql-server-dev-all（会与 postgresql-common 版本冲突）；按 pg_config
+# 主版本补齐匹配的 server headers 和 server 二进制。
+if [ ! -f "$("$PG_CONFIG" --includedir-server)/postgres.h" ]; then
+  sudo apt-get install -y --no-install-recommends "postgresql-server-dev-${pg_major}"
+fi
+pg_bindir="$("$PG_CONFIG" --bindir)"
+if [ ! -x "$pg_bindir/initdb" ]; then
+  sudo apt-get install -y --no-install-recommends "postgresql-${pg_major}"
+fi
 echo "PASS: $pg_version ($PG_CONFIG)"
 
 echo "==== 2. 取源码 ===="
@@ -56,7 +64,6 @@ if ! sudo make PG_CONFIG="$PG_CONFIG" install >"$LOG_DIR/make-install.log" 2>&1;
   exit 1
 fi
 
-pg_bindir="$("$PG_CONFIG" --bindir)"
 pg_data="$WORK_DIR/pgdata"
 pg_sock="$WORK_DIR/sock"
 mkdir -p "$pg_sock"
