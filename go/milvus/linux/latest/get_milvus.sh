@@ -102,8 +102,15 @@ bin="$SRC_DIR/bin/milvus"
 [ -x "$bin" ] || { echo "FATAL: 未生成 bin/milvus" >&2; exit 1; }
 
 echo "==== 6. 产物验活 ===="
+# bin/milvus 的包级 init（internal/kv/tikv）会读取 queryNode 本地存储路径，
+# 默认 /var/lib/milvus/data 普通 runner 用户无法创建，进程会在打印 usage 前
+# 直接 Fatal。这里把本地存储指到工作目录，并用 LOCAL_STORAGE_SIZE 跳过磁盘
+# 容量探测（两者都是 Milvus 支持的环境变量覆盖方式）。
+export LOCAL_STORAGE_PATH="$WORK_DIR/local-storage"
+export LOCAL_STORAGE_SIZE=100
+mkdir -p "$LOCAL_STORAGE_PATH"
 smoke_log="$LOG_DIR/milvus-smoke.log"
-if ! bash -c 'source scripts/setenv.sh && ./bin/milvus' >"$smoke_log" 2>&1; then
+if ! bash -c 'set +u; source scripts/setenv.sh && ./bin/milvus' >"$smoke_log" 2>&1; then
   cat "$smoke_log"
   echo "FATAL: bin/milvus 启动失败（缺少动态库或链接异常）" >&2
   exit 1
