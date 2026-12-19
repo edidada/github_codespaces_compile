@@ -50,7 +50,10 @@ printf 'commit=%s\n' "$commit" >"$LOG_DIR/revision.txt"
 
 echo "==== 3. 编译：make ===="
 build_log="$LOG_DIR/make-build.log"
-if ! make PG_CONFIG="$PG_CONFIG" -j"$(nproc)" >"$build_log" 2>&1; then
+# runner 的 PostgreSQL 16 由 PGDG 启用 LLVM JIT 编译，PGXS 会额外调用
+# /usr/bin/clang-19 生成 .bc bitcode，但 runner 未安装 clang-19；关闭可选
+# bitcode 生成（不影响 vector.so 与扩展功能）。
+if ! make PG_CONFIG="$PG_CONFIG" with_llvm=no -j"$(nproc)" >"$build_log" 2>&1; then
   tail -n 120 "$build_log"
   echo "FATAL: pgvector 编译失败（make）" >&2
   exit 1
@@ -58,7 +61,7 @@ fi
 tail -n 10 "$build_log" || true
 
 echo "==== 4. 安装并验证 ===="
-if ! sudo make PG_CONFIG="$PG_CONFIG" install >"$LOG_DIR/make-install.log" 2>&1; then
+if ! sudo make PG_CONFIG="$PG_CONFIG" with_llvm=no install >"$LOG_DIR/make-install.log" 2>&1; then
   tail -n 80 "$LOG_DIR/make-install.log"
   echo "FATAL: pgvector make install 失败" >&2
   exit 1
