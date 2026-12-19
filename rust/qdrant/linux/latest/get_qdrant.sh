@@ -27,7 +27,7 @@ df -h / | sed -n '1,2p'
 echo "==== 1. 安装构建依赖 ===="
 sudo apt-get update -qq
 sudo apt-get install -y --no-install-recommends \
-  clang lld cmake protobuf-compiler pkg-config libunwind-dev ca-certificates
+  clang lld cmake protobuf-compiler libprotobuf-dev pkg-config libunwind-dev ca-certificates
 
 echo "==== 2. 取源码 ===="
 git clone --quiet --depth=1 https://github.com/qdrant/qdrant.git "$SRC_DIR"
