@@ -138,7 +138,7 @@ for b in simple-ctx simple-backend; do
         printf '%s\n' "$ldd_out"
         die "$b 存在缺失的动态库"
     fi
-    printf '%s\n' "$ldd_out" | grep -q "$STAGE/lib/libggml" \
+    printf '%s\n' "$ldd_out" | grep -q "libggml.*=> $STAGE/" \
         || { printf '%s\n' "$ldd_out"; die "$b 未通过包内 RPATH 解析到 $STAGE/lib/libggml"; }
 done
 echo "PASS: simple-ctx / simple-backend ldd 正常且解析到包内共享库"
