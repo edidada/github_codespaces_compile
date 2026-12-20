@@ -137,12 +137,12 @@ if [ "$cfg_rc" -ne 0 ]; then
   echo "FATAL: LMDeploy CMake 配置失败（exit=${cfg_rc}）" >&2
   exit "$cfg_rc"
 fi
-if ! grep -q 'NCCL version:' "$cfg_log"; then
+if ! grep -q 'Found NCCL (' "$cfg_log"; then
   tail -n 200 "$cfg_log"
   echo "FATAL: CMake 未成功检测到 NCCL" >&2
   exit 1
 fi
-grep -E 'Found NCCL|NCCL version:|Building with CUDA archs|pybind11_DIR|Python3|DeepEP|gloo' "$cfg_log" | sed -n '1,80p' || true
+grep -E 'Found NCCL|NCCL version|Building with CUDA archs|pybind11|DeepEP|gloo|Gloo' "$cfg_log" | sed -n '1,80p' || true
 tail -n 20 "$cfg_log" || true
 
 echo "==== 5. 编译 _turbomind ===="
