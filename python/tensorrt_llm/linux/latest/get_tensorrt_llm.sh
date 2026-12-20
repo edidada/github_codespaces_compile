@@ -96,7 +96,6 @@ fi
 for f in \
   generated/makefile \
   generated/fmha_cubin.h \
-  generated/fmha_cubin.cpp \
   generated/fused_multihead_attention_api.h \
   generated/fused_multihead_cross_attention_api.h \
   bin/print_traits.exe; do
