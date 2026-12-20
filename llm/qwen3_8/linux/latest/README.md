@@ -8,7 +8,7 @@
 | 脚本 | 作用 |
 |---|---|
 | `install_vllm.sh` | 创建 `/root/qwen-env`（Python 3.12），从清华 PyPI 镜像安装 `vllm==0.35.0`、`huggingface_hub`、`openai` 并校验版本/GPU |
-| `get_model.sh` | 从 `hf-mirror.com` 获取 Qwen3.8-27B 官方文件清单，16 路并行、`curl -C -` 断点续传下载到 `/root/autodl-tmp/models/Qwen3.8-27B`，完成后逐文件校验大小 |
+| `get_model_qwen3_8.sh` | 从 `hf-mirror.com` 获取 Qwen3.8-27B 官方文件清单，16 路并行、`curl -C -` 断点续传下载到 `/root/autodl-tmp/models/Qwen3.8-27B`，完成后逐文件校验大小 |
 | `install_opencode.sh` | 下载并 SHA-256 校验 Node.js `v22.23.5` 和 OpenCode `v2.6.4`（npmmirror + gh-proxy） |
 | `launch_vllm.sh` | 启动 vLLM 服务（`qwen-coder`，127.0.0.1:8000，BF16，max-model-len 32768，qwen3_xml 工具解析/qwen3 推理解析）并等待 `/health` 200 |
 | `test_api.sh` | 校验 `/v1/models` 鉴权、非流式/流式、Tool Calling、OpenAI SDK |
@@ -19,15 +19,15 @@
 ```bash
 cd llm/qwen3_8/linux/latest
 bash install_vllm.sh
-bash get_model.sh
+bash get_model_qwen3_8.sh
 bash install_opencode.sh
 bash launch_vllm.sh
 bash test_api.sh
 bash test_opencode.sh
 ```
 
-也可按需用环境变量覆盖默认值，例如：`PARALLEL=16 bash get_model.sh`、`DEST=/data/models/Qwen3.8-27B bash get_model.sh`、`API_KEY=... bash launch_vllm.sh`。
-`LIST_ONLY=1 bash get_model.sh` 只拉取并打印文件清单，不下载权重（供 CI 冒烟）。
+也可按需用环境变量覆盖默认值，例如：`PARALLEL=16 bash get_model_qwen3_8.sh`、`DEST=/data/models/Qwen3.8-27B bash get_model_qwen3_8.sh`、`API_KEY=... bash launch_vllm.sh`。
+`LIST_ONLY=1 bash get_model_qwen3_8.sh` 只拉取并打印文件清单，不下载权重（供 CI 冒烟）。
 
 ## 注意
 
