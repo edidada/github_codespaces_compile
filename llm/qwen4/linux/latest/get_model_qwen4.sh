@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Download Qwen/Qwen4-35B-A3B BF16 weights via hf-mirror with parallel resumable curl.
 # Usage:
-#   bash get_model.sh                # download all files into DEST (parallel)
-#   LIST_ONLY=1 bash get_model.sh   # only print manifest summary (for CI smoke tests)
+#   bash get_model_qwen4.sh                # download all files into DEST (parallel)
+#   LIST_ONLY=1 bash get_model_qwen4.sh   # only print manifest summary (for CI smoke tests)
 # Env overrides: HF_ENDPOINT, MODEL_ID, WORK_DIR, DEST, PARALLEL, MAX_ATTEMPTS, RETRY_DELAY, PYTHON_BIN.
 set -euo pipefail
 
