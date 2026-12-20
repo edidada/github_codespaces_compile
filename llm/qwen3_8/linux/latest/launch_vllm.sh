@@ -17,7 +17,7 @@ WAIT_READY="${WAIT_READY:-1}"
 READY_TIMEOUT="${READY_TIMEOUT:-1800}"
 
 if [[ ! -d "$MODEL_DIR" ]]; then
-  echo "ERROR: model directory missing: $MODEL_DIR (run get_model.sh first)" >&2
+  echo "ERROR: model directory missing: $MODEL_DIR (run get_model_qwen3_8.sh first)" >&2
   exit 1
 fi
 if [[ ! -x "$VENV_DIR/bin/vllm" ]]; then
