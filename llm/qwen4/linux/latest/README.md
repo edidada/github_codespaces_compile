@@ -8,7 +8,7 @@
 | 脚本 | 作用 |
 |---|---|
 | `install_vllm.sh` | 创建 `/root/qwen-env`（Python 3.12），下载并 SHA-256 校验固定版本 nightly wheel（240,064,806 字节），安装 vLLM `0.36.0rc1.dev411+g0de17f47d`、`transformers==5.26.0`、`flashinfer-python==0.7.7` 等并校验 |
-| `get_model.sh` | 从 `hf-mirror.com` 获取 Qwen4-35B-A3B 文件清单，20 路并行、`curl -C -` 断点续传下载到 `/root/autodl-tmp/models/Qwen4-35B-A3B`；worker 无 `--retry`/`--max-time 14400`，外层最多重试 50 次，完成后逐文件校验大小 |
+| `get_model_qwen4.sh` | 从 `hf-mirror.com` 获取 Qwen4-35B-A3B 文件清单，20 路并行、`curl -C -` 断点续传下载到 `/root/autodl-tmp/models/Qwen4-35B-A3B`；worker 无 `--retry`/`--max-time 14400`，外层最多重试 50 次，完成后逐文件校验大小 |
 | `verify_model.sh` | 调 HF API 获取 `lfs.sha256`/文件大小，逐文件 SHA-256 校验（无 sha 的文件做大小校验），日志写入 `/root/autodl-tmp/qwen4_hash_verify.log` |
 | `install_opencode.sh` | 下载并 SHA-256 校验 Node.js `v22.23.5` 和 OpenCode `v2.6.4`（npmmirror + gh-proxy） |
 | `launch_vllm.sh` | 生成 `/root/.config/qwen4_api_key`（600），以 `MAX_JOBS=8`、`--max-num-seqs 64` 等参数启动 vLLM（`qwen4-35b-a3b`，127.0.0.1:8000）并等待 `/health` 200 |
@@ -20,7 +20,7 @@
 ```bash
 cd llm/qwen4/linux/latest
 bash install_vllm.sh
-bash get_model.sh
+bash get_model_qwen4.sh
 bash verify_model.sh
 bash install_opencode.sh
 bash launch_vllm.sh
@@ -28,7 +28,7 @@ bash test_api.sh
 bash test_opencode.sh
 ```
 
-常用环境变量：`PARALLEL=20`、`WORK_DIR`、`DEST`、`HF_ENDPOINT`、`MAX_JOBS=8`、`READY_TIMEOUT=3600`、`OC_TIMEOUT=900`、`SYS_PY=/root/miniconda3/bin/python`。`LIST_ONLY=1 bash get_model.sh` 只打印清单，不下载（供 CI 冒烟）。
+常用环境变量：`PARALLEL=20`、`WORK_DIR`、`DEST`、`HF_ENDPOINT`、`MAX_JOBS=8`、`READY_TIMEOUT=3600`、`OC_TIMEOUT=900`、`SYS_PY=/root/miniconda3/bin/python`。`LIST_ONLY=1 bash get_model_qwen4.sh` 只打印清单，不下载（供 CI 冒烟）。
 
 ## 注意
 
