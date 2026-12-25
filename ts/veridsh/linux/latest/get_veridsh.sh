@@ -114,7 +114,7 @@ echo "==== 5. 构建完整原生负载（Linux x64） ===="
 # 上游 build 阶段只构建宿主 glibc flock 扩展；发布归档还需静态 musl
 # landlock-run 与 musl flock 扩展，因此在打包前构建完整 native/system 负载。
 run_logged native-build pnpm --dir native/system run build:native
-node native/system/scripts/verify-launcher-binary.mjs native/system/packages/linux-x64
+node native/system/scripts/verify-launcher-binary.mjs packages/linux-x64
 NATIVE_DIR="$SRC_DIR/native/system/packages/linux-x64/bin"
 for f in "$NATIVE_DIR/landlock-run" "$NATIVE_DIR/glibc/system.node" "$NATIVE_DIR/musl/system.node"; do
     [ -s "$f" ] || die "缺少原生产物：$f"
