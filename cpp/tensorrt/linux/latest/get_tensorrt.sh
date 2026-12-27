@@ -222,10 +222,14 @@ mapfile -t BUILT_LIBS < <(find "$OUT_DIR" -maxdepth 1 \( -name '*.so' -o -name '
     die "输出目录未找到自建共享库：$OUT_DIR"
 }
 log "自建共享库：${BUILT_LIBS[*]}"
-LIB_PLUGIN="$OUT_DIR/libnvinfer_plugin.so.$TRT_VERSION"
-LIB_PARSER="$OUT_DIR/libnvonnxparser.so.$TRT_VERSION"
-[ -f "$LIB_PLUGIN" ] || die "缺少 $LIB_PLUGIN"
-[ -f "$LIB_PARSER" ] || die "缺少 $LIB_PARSER"
+LIB_VER="${TRT_VERSION%.*}"
+LIB_PLUGIN="$OUT_DIR/libnvinfer_plugin.so.$LIB_VER"
+LIB_PARSER="$OUT_DIR/libnvonnxparser.so.$LIB_VER"
+[ -f "$LIB_PLUGIN" ] || LIB_PLUGIN="$(find "$OUT_DIR" -maxdepth 1 -type f -name 'libnvinfer_plugin.so.*' | sort -V | tail -n 1)"
+[ -f "$LIB_PARSER" ] || LIB_PARSER="$(find "$OUT_DIR" -maxdepth 1 -type f -name 'libnvonnxparser.so.*' | sort -V | tail -n 1)"
+[ -f "$LIB_PLUGIN" ] || die "缺少 $OUT_DIR/libnvinfer_plugin.so.$LIB_VER"
+[ -f "$LIB_PARSER" ] || die "缺少 $OUT_DIR/libnvonnxparser.so.$LIB_VER"
+log "plugin=$LIB_PLUGIN  parser=$LIB_PARSER"
 TRTEXEC="$(find "$OUT_DIR" "$BUILD_DIR" -maxdepth 3 -type f -name 'trtexec' -perm -u+x -print -quit 2>/dev/null || true)"
 [ -n "$TRTEXEC" ] || {
     find "$OUT_DIR" "$BUILD_DIR" -maxdepth 3 -type f -perm -u+x | sed -n '1,80p' || true
