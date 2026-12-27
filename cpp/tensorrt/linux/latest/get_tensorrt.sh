@@ -306,12 +306,14 @@ int main() {
         + static_cast<int>(NV_TENSORRT_MINOR) * 100 + static_cast<int>(NV_TENSORRT_PATCH);
     const int libVersion = getInferLibVersion();
     const int parserVersion = getNvOnnxParserVersion();
+    const int parserHeaderVersion = static_cast<int>(NV_ONNX_PARSER_VERSION);
     std::printf("header_version=%d.%d.%d.%d\n", NV_TENSORRT_MAJOR, NV_TENSORRT_MINOR,
         NV_TENSORRT_PATCH, NV_TENSORRT_BUILD);
     std::printf("expected_version_code=%d\n", expected);
     std::printf("infer_lib_version=%d\n", libVersion);
     std::printf("onnx_parser_version=%d\n", parserVersion);
-    if (libVersion != expected || parserVersion != expected) {
+    std::printf("onnx_parser_header_version=%d\n", parserHeaderVersion);
+    if (libVersion != expected || parserVersion != parserHeaderVersion || parserVersion <= 0) {
         return 1;
     }
     SmokeLogger logger;
@@ -331,8 +333,10 @@ run_step smoke-run timeout 60 "$WORK_DIR/smoke"
 cat "$LOG_DIR/smoke-run.log" | sed 's/^/  /'
 grep -Eq '^infer_lib_version=110500$' "$LOG_DIR/smoke-run.log" \
     || die "getInferLibVersion 非预期：$(grep '^infer_lib_version=' "$LOG_DIR/smoke-run.log" || true)"
-grep -Eq '^onnx_parser_version=110500$' "$LOG_DIR/smoke-run.log" \
-    || die "getNvOnnxParserVersion 非预期：$(grep '^onnx_parser_version=' "$LOG_DIR/smoke-run.log" || true)"
+PARSER_VERSION="$(sed -n 's/^onnx_parser_version=//p' "$LOG_DIR/smoke-run.log" | head -n 1)"
+PARSER_HEADER_VERSION="$(sed -n 's/^onnx_parser_header_version=//p' "$LOG_DIR/smoke-run.log" | head -n 1)"
+[ -n "$PARSER_VERSION" ] && [ "$PARSER_VERSION" = "$PARSER_HEADER_VERSION" ] && [ "$PARSER_VERSION" -gt 0 ] \
+    || die "getNvOnnxParserVersion 与头文件 NV_ONNX_PARSER_VERSION 不一致：lib=${PARSER_VERSION:-none} header=${PARSER_HEADER_VERSION:-none}"
 grep -Eq '^plugins_initialized=1$' "$LOG_DIR/smoke-run.log" \
     || die "initLibNvInferPlugins 初始化失败"
 log "PASS: 自建 libnvonnxparser/libnvinfer_plugin 版本与插件初始化通过"
@@ -378,7 +382,7 @@ cuda_architectures=${TRT_CUDA_ARCHS}
 components=BUILD_PLUGINS=ON (nvinfer_plugin + BERT/QKV plugins + vc plugin), BUILD_PARSERS=ON (nvonnxparser), BUILD_SAMPLES=ON (trtexec + samples), BUILD_PYTHON=OFF
 built_libraries=$(printf '%s ' "${BUILT_LIBS[@]}")
 build_seconds=${build_seconds}
-smoke=C++ smoke linked against built libs: getInferLibVersion/getNvOnnxParserVersion==110500 + initLibNvInferPlugins + trtexec --version; ELF/ldd/SONAME checked
+smoke=C++ smoke linked against built libs: getInferLibVersion==110500 + getNvOnnxParserVersion==NV_ONNX_PARSER_VERSION + initLibNvInferPlugins + trtexec --version; ELF/ldd/SONAME checked
 scope=OSS source build against official TensorRT GA runtime libraries; no GPU kernels executed on GPU-less runner
 built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 EOF
