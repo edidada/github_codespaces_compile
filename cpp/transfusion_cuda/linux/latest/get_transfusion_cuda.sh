@@ -122,12 +122,19 @@ sudo apt-get clean
 }
 [ -f "$CUDA_HOME/include/cuda_runtime.h" ] || die "缺少 CUDA 头文件 $CUDA_HOME/include/cuda_runtime.h"
 [ -e "$CUDA_HOME/lib64/libcudart.so" ] || die "缺少 $CUDA_HOME/lib64/libcudart.so"
-for lib in /usr/lib/x86_64-linux-gnu/libcudnn.so.8 \
-           /usr/lib/x86_64-linux-gnu/libcublas.so.12 \
-           /usr/lib/x86_64-linux-gnu/libnvinfer.so.8 \
-           /usr/lib/x86_64-linux-gnu/libnvinfer_plugin.so.8 \
-           /usr/lib/x86_64-linux-gnu/libnvonnxparser.so.8; do
-    [ -e "$lib" ] || die "缺少运行时库 $lib"
+for lib in libcudnn.so.8 libcublas.so.12 libcublasLt.so.12 \
+           libnvinfer.so.8 libnvinfer_plugin.so.8 libnvonnxparser.so.8; do
+    found=0
+    for dir in /usr/lib/x86_64-linux-gnu "$CUDA_HOME/lib64" "$CUDA_HOME/targets/x86_64-linux/lib"; do
+        if [ -e "${dir}/${lib}" ]; then
+            found=1
+            break
+        fi
+    done
+    if [ "$found" -ne 1 ] && ldconfig -p 2>/dev/null | grep -q "[[:space:]]${lib}[[:space:]]"; then
+        found=1
+    fi
+    [ "$found" -eq 1 ] || die "缺少运行时库 ${lib}（已检查 /usr/lib/x86_64-linux-gnu、${CUDA_HOME}/lib64 与 ldconfig）"
 done
 export CUDA_HOME CUDA_PATH="$CUDA_HOME" CUDACXX="$CUDA_HOME/bin/nvcc"
 export PATH="$CUDA_HOME/bin:$PATH"
