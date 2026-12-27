@@ -134,6 +134,20 @@ for required in setup.py mmdet3d/version.py mmdet3d/ops/__init__.py mmdet3d/ops/
                 mmdet3d/ops/voxel/src/voxelization.cpp; do
     [ -f "$required" ] || die "源码缺少 $required"
 done
+# 兼容性补丁（不改上游历史）：PyTorch 1.10.1 绑定要求 index_put_ 使用 TensorList
+# 形式的索引，上游 scatter_points_cuda.cu 传入单个 Tensor 会导致 nvcc 编译失败。
+"$PYTHON" - <<'PY'
+from pathlib import Path
+p = Path("mmdet3d/ops/voxel/src/scatter_points_cuda.cu")
+s = p.read_text()
+old = "coors_map.index_put_(coors_id_argsort, coors_map_sorted);"
+new = "coors_map.index_put_({coors_id_argsort}, coors_map_sorted);"
+if old in s:
+    p.write_text(s.replace(old, new))
+elif new not in s:
+    raise SystemExit("unexpected scatter_points_cuda.cu index_put_ call")
+print("patched scatter_points_cuda.cu: index_put_ with TensorList index for PyTorch 1.10.1")
+PY
 log "ref=$REF commit=$COMMIT version=$VERSION"
 printf 'ref=%s\ncommit=%s\nshort_commit=%s\nversion=%s\n' "$REF" "$COMMIT" "$SHORT_COMMIT" "$VERSION" >"$LOG_DIR/revision.txt"
 printf '%s\n' "$VERSION" >"$LOG_DIR/version.txt"
@@ -300,6 +314,7 @@ build_seconds=${build_seconds}
 extensions=${#SO_FILES[@]} (${SO_RELS[*]})
 scope=mmdet3d 0.11 custom C++/CUDA extension modules built verbatim from upstream setup.py (spconv/voxel/iou3d/roiaware/pointnet2 ops); mmcv/mmdet (upstream runtime mmdet 2.10.0 + mmcv 1.2.4) and datasets not installed
 smoke=.so loaded via importlib + exported callable checks + roiaware_pool3d_ext::points_in_boxes_cpu CPU check; ELF/ldd/PyInit symbols verified; no GPU kernel executed on runner
+compat_patch=mmdet3d/ops/voxel/src/scatter_points_cuda.cu: coors_map.index_put_(coors_id_argsort, coors_map_sorted) -> coors_map.index_put_({coors_id_argsort}, coors_map_sorted) for PyTorch 1.10.1
 built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 EOF
 TAR_NAME="${PKG_NAME}.tar.gz"
