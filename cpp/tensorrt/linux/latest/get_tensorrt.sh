@@ -145,6 +145,8 @@ fi
     ls -la /usr/local | sed -n '1,60p' || true
     die "未找到 $CUDA_HOME/bin/nvcc"
 }
+CUDA_INCLUDE_DIR="$(find "$CUDA_HOME" -type f -name 'cuda_runtime_api.h' -printf '%h\n' -quit 2>/dev/null || true)"
+[ -n "$CUDA_INCLUDE_DIR" ] || die "未找到 cuda_runtime_api.h：$CUDA_HOME"
 export CUDA_HOME
 export CUDACXX="$CUDA_HOME/bin/nvcc"
 export PATH="$CUDA_HOME/bin:$PATH"
@@ -319,13 +321,13 @@ int main() {
 }
 EOF
 run_step smoke-compile g++ -std=c++17 "$WORK_DIR/smoke.cpp" \
-    -I"$SRC_DIR/include" -I"$TRT_ROOT/include" \
+    -I"$CUDA_INCLUDE_DIR" -I"$SRC_DIR/include" -I"$TRT_ROOT/include" \
     -L"$OUT_DIR" -L"$TRT_ROOT/lib" -L"$CUDA_HOME/lib64" \
     -Wl,-rpath,"$OUT_DIR" -Wl,-rpath,"$TRT_ROOT/lib" -Wl,-rpath,"$CUDA_HOME/lib64" \
     -Wl,-rpath-link,"$OUT_DIR:$TRT_ROOT/lib:$CUDA_HOME/lib64:$STUB_DIR" \
     -lnvonnxparser -lnvinfer_plugin -lnvinfer -ldl -lpthread -lrt \
     -o "$WORK_DIR/smoke"
-run_step smoke-run "$WORK_DIR/smoke"
+run_step smoke-run timeout 60 "$WORK_DIR/smoke"
 cat "$LOG_DIR/smoke-run.log" | sed 's/^/  /'
 grep -Eq '^infer_lib_version=110500$' "$LOG_DIR/smoke-run.log" \
     || die "getInferLibVersion 非预期：$(grep '^infer_lib_version=' "$LOG_DIR/smoke-run.log" || true)"
@@ -335,7 +337,7 @@ grep -Eq '^plugins_initialized=1$' "$LOG_DIR/smoke-run.log" \
     || die "initLibNvInferPlugins 初始化失败"
 log "PASS: 自建 libnvonnxparser/libnvinfer_plugin 版本与插件初始化通过"
 
-run_step trtexec-version "$TRTEXEC" --version
+run_step trtexec-version timeout 60 "$TRTEXEC" --version
 cat "$LOG_DIR/trtexec-version.log" | sed 's/^/  /'
 grep -Eq '11\.5\.0|110500|TensorRT' "$LOG_DIR/trtexec-version.log" \
     || die "trtexec --version 输出未包含预期 TensorRT 版本信息"
