@@ -170,9 +170,13 @@ TRT_CONFIG="$(find "$WORK_DIR/trt-ga" -type f -name 'TensorRT-EnterpriseConfig.c
     find "$WORK_DIR/trt-ga" -maxdepth 3 -type d | sed -n '1,80p' || true
     die "未找到 TensorRT-EnterpriseConfig.cmake"
 }
-TRT_ROOT="${TRT_CONFIG%/lib/cmake/*}"
-[ -f "$TRT_ROOT/include/NvInfer.h" ] || die "GA 包缺少 include/NvInfer.h：$TRT_ROOT"
-[ -f "$TRT_ROOT/lib/libnvinfer.so" ] || {
+TRT_ROOT="$(dirname "$TRT_CONFIG")"
+while [ "$TRT_ROOT" != "/" ] \
+    && ! { [ -f "$TRT_ROOT/include/NvInfer.h" ] && [ -e "$TRT_ROOT/lib/libnvinfer.so" ]; }; do
+    TRT_ROOT="$(dirname "$TRT_ROOT")"
+done
+[ -f "$TRT_ROOT/include/NvInfer.h" ] || die "GA 包缺少 include/NvInfer.h（config=$TRT_CONFIG）"
+[ -e "$TRT_ROOT/lib/libnvinfer.so" ] || {
     ls -la "$TRT_ROOT" "$TRT_ROOT/lib" 2>/dev/null | sed -n '1,80p' || true
     die "GA 包缺少 lib/libnvinfer.so：$TRT_ROOT"
 }
