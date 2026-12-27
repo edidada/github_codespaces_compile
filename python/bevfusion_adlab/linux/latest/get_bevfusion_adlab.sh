@@ -256,7 +256,7 @@ print(f"ALL_EXTENSIONS_LOADED={len(mods)}")
 PYEOF
 run_step smoke python "$WORK_DIR/smoke.py" "$SRC_DIR" "${EXPECTED_MODULES[@]}"
 cat "$LOG_DIR/smoke.log" | sed 's/^/  /'
-grep -q "^ALL_EXTENSIONS_LOADED=${#EXPECTED_MODULES}$" "$LOG_DIR/smoke.log" \
+grep -q "^ALL_EXTENSIONS_LOADED=${#EXPECTED_MODULES[@]}$" "$LOG_DIR/smoke.log" \
     || die "冒烟未加载全部扩展"
 grep -q '^CPU_FUNCTIONAL_SMOKE=PASS ' "$LOG_DIR/smoke.log" \
     || die "冒烟 CPU 功能检查失败"
