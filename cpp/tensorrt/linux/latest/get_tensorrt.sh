@@ -288,7 +288,7 @@ echo "==== 7. 冒烟测试（版本/插件初始化/trtexec --version）===="
 cat >"$WORK_DIR/smoke.cpp" <<'EOF'
 #include <cstdio>
 #include <NvInferVersion.h>
-#include <NvInferRuntimeBase.h>
+#include <NvInferRuntime.h>
 #include <NvOnnxParser.h>
 #include <NvInferPlugin.h>
 
