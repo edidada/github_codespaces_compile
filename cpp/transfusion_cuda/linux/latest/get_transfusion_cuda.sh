@@ -97,7 +97,8 @@ echo "==== 1. 安装基础构建工具、NVIDIA 源与 GPU 运行时依赖 ===="
 run_step apt-base sudo env DEBIAN_FRONTEND=noninteractive apt-get update -qq
 run_step apt-base-install sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
     ca-certificates curl wget git gnupg2 build-essential ninja-build cmake xz-utils \
-    file binutils pkg-config libc++1 libgl1 libx11-6 libudev1 libgomp1
+    file binutils pkg-config libc++1 libgl1 libgl1-mesa-dev libglu1-mesa-dev \
+    libx11-6 libudev1 libgomp1
 sudo apt-get clean
 
 keyring_deb="$WORK_DIR/cuda-keyring.deb"
