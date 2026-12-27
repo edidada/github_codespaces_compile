@@ -263,7 +263,6 @@ log "PASS: 产物 ELF/SONAME/NEEDED/ldd/导出符号校验通过"
 echo "==== 7. 冒烟测试（TensorRT/ONNX parser 版本校验 + CLI 读取失败路径）===="
 cat >"$WORK_DIR/smoke.cpp" <<'CPPEOF'
 #include "transfusion/transfusion.hpp"
-#include "transfusion/parameters.hpp"
 
 #include <NvInfer.h>
 #include <NvInferRuntime.h>
