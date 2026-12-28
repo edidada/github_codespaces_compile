@@ -207,6 +207,7 @@ set -e
 [ "$rc" -eq 0 ] || { cat "$LOG_DIR/smoke_install.log"; die "pip install wheel --no-deps failed"; }
 "$VENV_PY" -m pip install --quiet --disable-pip-version-check "protobuf==5.29.5" \
   || die "protobuf smoke dependency installation failed"
+set +e
 "$VENV_PY" - >"$LOG_DIR/smoke_proto_import.log" 2>&1 <<'PY'
 import android_world
 from android_world.task_evals.information_retrieval.proto import (
@@ -236,7 +237,10 @@ assert hasattr(state_pb2_grpc, "StateServiceStub") or dir(state_pb2_grpc)
 assert hasattr(task_pb2_grpc, "TaskServiceStub") or dir(task_pb2_grpc)
 print("PASS: android_world package + generated protobuf modules import and roundtrip serialize")
 PY
+rc=$?
+set -e
 cat "$LOG_DIR/smoke_proto_import.log" | sed 's/^/  /'
+[ "$rc" -eq 0 ] || die "proto smoke failed (rc=$rc)"
 grep -q '^PASS: android_world package' "$LOG_DIR/smoke_proto_import.log" || die "proto smoke did not pass"
 
 echo "==== 7. mobile_use upstream unit tests ===="
