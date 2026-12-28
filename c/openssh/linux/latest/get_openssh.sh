@@ -152,8 +152,16 @@ chmod 700 "$TEST_DIR"
   -f "$TEST_DIR/host_ed25519" -C openssh-smoke-host >"$LOG_DIR/keygen_host.log" 2>&1
 "$INSTALL_PREFIX/bin/ssh-keygen" -t ed25519 -N '' \
   -f "$TEST_DIR/client_ed25519" -C openssh-smoke-client >"$LOG_DIR/keygen_client.log" 2>&1
-cp "$TEST_DIR/client_ed25519.pub" "$TEST_DIR/authorized_keys"
-chmod 600 "$TEST_DIR/authorized_keys"
+if ! id -u sshtest >/dev/null 2>&1; then
+  sudo useradd --create-home --shell /bin/bash sshtest >>"$LOG_DIR/useradd.log" 2>&1
+fi
+# Ubuntu runner 的 runner 账号密码字段是 "!"（锁定），新版 OpenSSH 会直接拒绝
+# 锁定账号的公钥登录；这里用专门创建的 sshtest 账号并设置普通密码哈希解锁。
+printf 'sshtest:openssh-smoke-password\n' | sudo chpasswd >>"$LOG_DIR/useradd.log" 2>&1
+sudo passwd -S sshtest >>"$LOG_DIR/useradd.log" 2>&1 || true
+sudo install -d -m 0700 -o sshtest -g sshtest /home/sshtest/.ssh
+sudo install -m 0600 -o sshtest -g sshtest "$TEST_DIR/client_ed25519.pub" /home/sshtest/.ssh/authorized_keys
+chmod 600 "$TEST_DIR/authorized_keys" 2>/dev/null || true
 "$INSTALL_PREFIX/bin/ssh-keygen" -lf "$TEST_DIR/client_ed25519.pub" \
   >"$LOG_DIR/keygen_fingerprint.log" 2>&1
 cat "$LOG_DIR/keygen_fingerprint.log" | sed 's/^/  /'
@@ -182,7 +190,7 @@ ListenAddress 127.0.0.1
 AddressFamily inet
 HostKey $TEST_DIR/host_ed25519
 PidFile $PID_FILE
-AuthorizedKeysFile $TEST_DIR/authorized_keys
+AuthorizedKeysFile .ssh/authorized_keys
 PubkeyAuthentication yes
 PasswordAuthentication no
 KbdInteractiveAuthentication no
@@ -190,7 +198,7 @@ UsePAM no
 PermitRootLogin no
 StrictModes no
 UseDNS no
-LogLevel DEBUG3
+LogLevel VERBOSE
 Subsystem sftp $INSTALL_PREFIX/libexec/sftp-server
 EOF
 
@@ -225,7 +233,7 @@ done
 [ "$started" -eq 1 ] || { sudo cat "$SSHD_SMOKE_LOG" 2>/dev/null || true; die "sshd did not listen on 127.0.0.1:$PORT"; }
 log "sshd listening on 127.0.0.1:$PORT (uid=$(id -un))"
 
-USER_NAME="$(id -un)"
+USER_NAME="sshtest"
 SSH_COMMON=(
   -p "$PORT"
   -i "$TEST_DIR/client_ed25519"
@@ -255,13 +263,13 @@ fi
 echo 'openssh-scp-smoke-ok' >"$TEST_DIR/payload.txt"
 set +e
 "$INSTALL_PREFIX/bin/scp" "${SSH_COMMON[@]}" \
-  "$TEST_DIR/payload.txt" "${USER_NAME}@127.0.0.1:$TEST_DIR/received.txt" \
+  "$TEST_DIR/payload.txt" "${USER_NAME}@127.0.0.1:/home/sshtest/received.txt" \
   >"$LOG_DIR/scp_smoke.log" 2>&1
 scp_rc=$?
 set -e
 cat "$LOG_DIR/scp_smoke.log" | sed 's/^/  /'
 [ "$scp_rc" -eq 0 ] || die "scp smoke failed (rc=$scp_rc)"
-grep -qx 'openssh-scp-smoke-ok' "$TEST_DIR/received.txt" || die "scp payload mismatch"
+sudo grep -qx 'openssh-scp-smoke-ok' /home/sshtest/received.txt || die "scp payload mismatch"
 grep -q 'Accepted publickey' "$SSHD_SMOKE_LOG" || { sudo cat "$SSHD_SMOKE_LOG"; die "sshd log missing Accepted publickey"; }
 log "PASS: ssh command + scp transfer over local sshd succeeded"
 cleanup_sshd
