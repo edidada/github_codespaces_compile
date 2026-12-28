@@ -261,8 +261,20 @@ fi
 [ "$SSH_OUT" = "openssh-smoke-ok" ] || die "unexpected ssh stdout: $SSH_OUT"
 
 echo 'openssh-scp-smoke-ok' >"$TEST_DIR/payload.txt"
+SCP_COMMON=(
+  -P "$PORT"
+  -i "$TEST_DIR/client_ed25519"
+  -o BatchMode=yes
+  -o StrictHostKeyChecking=no
+  -o UserKnownHostsFile=/dev/null
+  -o GlobalKnownHostsFile=/dev/null
+  -o IdentitiesOnly=yes
+  -o PreferredAuthentications=publickey
+  -o PasswordAuthentication=no
+  -o ConnectTimeout=10
+)
 set +e
-"$INSTALL_PREFIX/bin/scp" "${SSH_COMMON[@]}" \
+"$INSTALL_PREFIX/bin/scp" "${SCP_COMMON[@]}" \
   "$TEST_DIR/payload.txt" "${USER_NAME}@127.0.0.1:/home/sshtest/received.txt" \
   >"$LOG_DIR/scp_smoke.log" 2>&1
 scp_rc=$?
