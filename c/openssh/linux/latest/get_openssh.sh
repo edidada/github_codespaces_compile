@@ -282,10 +282,11 @@ set -e
 cat "$LOG_DIR/scp_smoke.log" | sed 's/^/  /'
 [ "$scp_rc" -eq 0 ] || die "scp smoke failed (rc=$scp_rc)"
 sudo grep -qx 'openssh-scp-smoke-ok' /home/sshtest/received.txt || die "scp payload mismatch"
-grep -q 'Accepted publickey' "$SSHD_SMOKE_LOG" || { sudo cat "$SSHD_SMOKE_LOG"; die "sshd log missing Accepted publickey"; }
+sudo grep -q 'Accepted publickey' "$SSHD_SMOKE_LOG" || { sudo cat "$SSHD_SMOKE_LOG"; die "sshd log missing Accepted publickey"; }
 log "PASS: ssh command + scp transfer over local sshd succeeded"
 cleanup_sshd
 trap - EXIT
+sudo chown "$(id -u):$(id -g)" "$SSHD_SMOKE_LOG" 2>/dev/null || true
 
 echo "==== 8. collect artifacts ===="
 mkdir -p "$ART_DIR/bin" "$ART_DIR/sbin"
