@@ -92,9 +92,22 @@ if [ "$rc" -ne 0 ]; then
 fi
 
 [ -x "$INSTALL_PREFIX/sbin/opensips" ] || die "missing installed sbin/opensips"
-[ -f "$INSTALL_PREFIX/etc/opensips/opensips.cfg" ] || die "missing installed etc/opensips/opensips.cfg"
-MOD_DIR="$(find "$INSTALL_PREFIX" -type d -path '*/opensips/modules' | sed -n '1p')"
-[ -n "$MOD_DIR" ] || die "cannot locate installed modules directory"
+CFG_CURRENT="$(find "$INSTALL_PREFIX" -type f -name 'opensips.cfg' | sort | sed -n '1p')"
+CFG_SAMPLE="$(find "$INSTALL_PREFIX" -type f -name 'opensips.cfg.sample' | sort | sed -n '1p')"
+if [ -z "$CFG_CURRENT" ] && [ -n "$CFG_SAMPLE" ]; then
+  # 上游 install-cfg 在 skip_cfg_install 为空时可能只留下 .sample，补一份正式配置
+  sudo cp "$CFG_SAMPLE" "${CFG_SAMPLE%.sample}"
+  CFG_CURRENT="${CFG_SAMPLE%.sample}"
+fi
+[ -n "$CFG_CURRENT" ] || {
+  find "$INSTALL_PREFIX" -maxdepth 4 -type f | LC_ALL=C sort | sed -n '1,120p'
+  die "missing installed opensips.cfg"
+}
+CFG_PATH="$CFG_CURRENT"
+log "config file: $CFG_PATH"
+MOD_AUTH="$(find "$INSTALL_PREFIX" -type f -name 'aaa_diameter.so' | sort | sed -n '1p')"
+[ -n "$MOD_AUTH" ] || die "missing installed module: aaa_diameter.so"
+MOD_DIR="$(dirname "$MOD_AUTH")"
 log "modules dir: $MOD_DIR"
 
 REQUIRED_FILES=(
@@ -135,7 +148,7 @@ grep -q "$VERSION" "$LOG_DIR/opensips_version.log" \
   || die "unexpected opensips -V output"
 
 set +e
-"$INSTALL_PREFIX/sbin/opensips" -C -f "$INSTALL_PREFIX/etc/opensips/opensips.cfg" \
+"$INSTALL_PREFIX/sbin/opensips" -C -f "$CFG_PATH" \
   >"$LOG_DIR/opensips_cfgcheck.log" 2>&1
 rc=$?
 set -e
