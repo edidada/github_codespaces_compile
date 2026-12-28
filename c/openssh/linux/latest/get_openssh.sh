@@ -190,7 +190,7 @@ UsePAM no
 PermitRootLogin no
 StrictModes no
 UseDNS no
-LogLevel VERBOSE
+LogLevel DEBUG3
 Subsystem sftp $INSTALL_PREFIX/libexec/sftp-server
 EOF
 
@@ -244,7 +244,12 @@ ssh_rc=$?
 set -e
 printf 'rc=%s stdout=%s\n' "$ssh_rc" "$SSH_OUT" >>"$LOG_DIR/ssh_client_smoke.log"
 cat "$LOG_DIR/ssh_client_smoke.log" | sed 's/^/  /'
-[ "$ssh_rc" -eq 0 ] || die "ssh smoke failed (rc=$ssh_rc)"
+if [ "$ssh_rc" -ne 0 ]; then
+  sudo cat "$SSHD_SMOKE_LOG" 2>/dev/null || true
+  ls -ld "$TEST_DIR" "$TEST_DIR/authorized_keys" "$TEST_DIR/client_ed25519" "$TEST_DIR/host_ed25519" || true
+  namei -l "$TEST_DIR/authorized_keys" || true
+  die "ssh smoke failed (rc=$ssh_rc)"
+fi
 [ "$SSH_OUT" = "openssh-smoke-ok" ] || die "unexpected ssh stdout: $SSH_OUT"
 
 echo 'openssh-scp-smoke-ok' >"$TEST_DIR/payload.txt"
