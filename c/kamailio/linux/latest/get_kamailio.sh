@@ -87,8 +87,9 @@ fi
 
 [ -x "$INSTALL_PREFIX/sbin/kamailio" ] || die "missing installed sbin/kamailio"
 [ -f "$INSTALL_PREFIX/etc/kamailio/kamailio.cfg" ] || die "missing installed etc/kamailio/kamailio.cfg"
-MOD_DIR="$(find "$INSTALL_PREFIX" -type d -path '*/kamailio/modules' | sed -n '1p')"
-[ -n "$MOD_DIR" ] || die "cannot locate installed modules directory"
+IMS_AUTH_PATH="$(find "$INSTALL_PREFIX" -type f -name 'ims_auth.so' | sed -n '1p')"
+[ -n "$IMS_AUTH_PATH" ] || die "missing installed IMS module: ims_auth.so"
+MOD_DIR="$(dirname "$IMS_AUTH_PATH")"
 log "modules dir: $MOD_DIR"
 
 IMS_MODULE_FILES=(
