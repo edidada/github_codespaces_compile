@@ -205,8 +205,8 @@ set +e
 rc=$?
 set -e
 [ "$rc" -eq 0 ] || { cat "$LOG_DIR/smoke_install.log"; die "pip install wheel --no-deps failed"; }
-"$VENV_PY" -m pip install --quiet --disable-pip-version-check "protobuf==5.29.5" \
-  || die "protobuf smoke dependency installation failed"
+"$VENV_PY" -m pip install --quiet --disable-pip-version-check "protobuf==5.29.5" "grpcio==1.71.0" \
+  || die "protobuf/grpcio smoke dependency installation failed"
 set +e
 "$VENV_PY" - >"$LOG_DIR/smoke_proto_import.log" 2>&1 <<'PY'
 import android_world
