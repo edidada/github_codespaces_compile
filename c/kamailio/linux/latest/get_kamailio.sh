@@ -123,7 +123,7 @@ grep -q "version: kamailio .*${VERSION}" "$LOG_DIR/kamailio_version.log" \
   || die "unexpected kamailio -v output"
 
 set +e
-"$INSTALL_PREFIX/sbin/kamailio" -c -L "$MOD_DIR" -f "$INSTALL_PREFIX/etc/kamailio/kamailio.cfg" \
+sudo "$INSTALL_PREFIX/sbin/kamailio" -c -L "$MOD_DIR" -f "$INSTALL_PREFIX/etc/kamailio/kamailio.cfg" \
   >"$LOG_DIR/kamailio_cfgcheck.log" 2>&1
 rc=$?
 set -e
