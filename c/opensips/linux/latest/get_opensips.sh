@@ -90,6 +90,8 @@ if [ "$rc" -ne 0 ]; then
   tail -n 250 "$LOG_DIR/make_install.log"
   die "make install failed (rc=$rc)"
 fi
+# 上游 install-cfg 用 umask 0077 生成示例配置；统一补回可读权限，避免非 root find 报错
+sudo chmod -R a+rX "$INSTALL_PREFIX"
 
 [ -x "$INSTALL_PREFIX/sbin/opensips" ] || die "missing installed sbin/opensips"
 CFG_CURRENT="$(find "$INSTALL_PREFIX" -type f -name 'opensips.cfg' | sort | sed -n '1p')"
