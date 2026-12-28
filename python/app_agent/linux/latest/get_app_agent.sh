@@ -149,7 +149,6 @@ done
 log "source archive=$(basename "$SOURCE_ARCHIVE") size=$(stat -c%s "$SOURCE_ARCHIVE") files=$(wc -l <"$LOG_DIR/source_filelist.txt" | tr -d ' ')"
 
 echo "==== 7. collect artifacts ===="
-cp "$SOURCE_ARCHIVE" "$ART_DIR/"
 cp "$LOG_DIR/pip_install.log" "$LOG_DIR/dependency_imports.log" "$LOG_DIR/pip_freeze.txt" \
    "$LOG_DIR/compileall.log" "$LOG_DIR/import_smoke.log" "$LOG_DIR/cli_help_smoke.log" \
    "$LOG_DIR/source_filelist.txt" "$ART_DIR/"
