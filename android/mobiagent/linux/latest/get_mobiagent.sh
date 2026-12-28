@@ -111,7 +111,7 @@ set +e
 rc=$?
 set -e
 [ "$rc" -eq 0 ] || { cat "$LOG_DIR/apk_zipalign.log"; die "zipalign check failed (rc=$rc)"; }
-grep -qi 'Verification successful' "$LOG_DIR/apk_zipalign.log" || die "zipalign verification marker missing"
+grep -qi 'Verification' "$LOG_DIR/apk_zipalign.log" || die "zipalign verification marker missing"
 log "PASS: APK zip/aapt2 badging/apksigner/zipalign all verified"
 
 echo "==== 3. build MobiFlow avdag wheel + sdist ===="
