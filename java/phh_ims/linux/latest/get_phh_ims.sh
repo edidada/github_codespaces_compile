@@ -59,6 +59,30 @@ log "source ready branch=$BRANCH commit=$COMMIT"
 [ -f keys/platform.x509.pem ] || die "missing keys/platform.x509.pem"
 [ -f keys/platform.pk8 ] || die "missing keys/platform.pk8"
 
+echo "==== 1b. patch upstream SipHandler.kt syntax error ===="
+# 上游 main 中 `val mySdp = ("""...""".trim().toByteArray()` 缺少与左括号配对的右括号，
+# Kotlin 编译在此处报 Expecting ')'；仅补齐该右括号，其余源码不动。
+python3 - <<'PY'
+from pathlib import Path
+p = Path('app/src/main/java/me/phh/sip/SipHandler.kt')
+lines = p.read_text(encoding='utf-8').splitlines(keepends=True)
+for i, line in enumerate(lines):
+    if 'val mySdp = ("""' in line:
+        for j in range(i + 1, len(lines)):
+            if lines[j].strip() == '""".trim().toByteArray()':
+                eol = '\r\n' if lines[j].endswith('\r\n') else '\n'
+                lines[j] = lines[j].rstrip('\r\n') + ')' + eol
+                break
+        else:
+            raise SystemExit('SipHandler.kt: closing line not found')
+        break
+else:
+    raise SystemExit('SipHandler.kt: mySdp declaration not found')
+p.write_text(''.join(lines), encoding='utf-8')
+PY
+grep -n 'toByteArray())' app/src/main/java/me/phh/sip/SipHandler.kt || die "SipHandler patch not applied"
+log "PASS: SipHandler.kt closing parenthesis patched"
+
 echo "==== 2. fetch rnnoise submodule at pinned commit ===="
 SUB_PATH='app/jni/rnnoise'
 SUB_SHA="$(git ls-tree HEAD "$SUB_PATH" | awk '{print $3}')"
