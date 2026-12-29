@@ -125,6 +125,8 @@ done
 echo "==== 7. 冒烟测试 ===="
 run smoke bash -c '
   set -euo pipefail
+  # 服务端 --version 也会触发 config/persistence 初始化，用内存 SQLite 避免依赖磁盘路径
+  export SQLITE_PATH=":memory:"
   expected_server="$1"; expected_edge="$2"; expected_dns="$3"
   expected_tunnel="$4"; expected_compute="$5"
   target="$6/release"
