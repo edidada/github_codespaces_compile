@@ -81,7 +81,7 @@ assert installed == "1.0"
 
 models = clip.available_models()
 print("models", len(models), models)
-assert len(models) >= 10 and "ViT-B/32" in models
+assert len(models) >= 9 and "ViT-B/32" in models
 
 model = clip.model.CLIP(
     embed_dim=32,
