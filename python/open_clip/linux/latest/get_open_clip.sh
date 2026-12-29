@@ -101,11 +101,11 @@ with torch.no_grad():
     images = torch.randn(2, 3, 224, 224)
     image_features = model.encode_image(images)
     text_features = model.encode_text(tokens)
-    logits = model(images, tokens)
-print("features", tuple(image_features.shape), tuple(text_features.shape), tuple(logits.shape))
+    outputs = model(images, tokens)
+print("features", tuple(image_features.shape), tuple(text_features.shape), len(outputs))
 assert image_features.shape == (2, 512)
 assert text_features.shape == (2, 512)
-assert logits.shape == (2, 2)
+assert len(outputs) == 2 and outputs[0].shape == (2, 512) and outputs[1].shape == (2, 512)
 print("PASS: open_clip wheel import, tokenizer, create_model and forward")
 PY
 run smoke "$VENV_DIR/bin/python" "$WORK_DIR/smoke.py"
