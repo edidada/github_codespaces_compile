@@ -144,8 +144,9 @@ int main(void) {
 EOF
 export LD_LIBRARY_PATH="$LIBDIR:$CUDA_HOME/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 run smoke-compile gcc -O2 -Wall -Wextra \
-    -I"$PREFIX/include" "$SMOKE_DIR/nccl_smoke.c" \
+    -I"$PREFIX/include" -I"$CUDA_HOME/include" "$SMOKE_DIR/nccl_smoke.c" \
     -L"$LIBDIR" -Wl,-rpath,"$LIBDIR" "$LIBFLAG" \
+    -L"$CUDA_HOME/lib64" -Wl,-rpath,"$CUDA_HOME/lib64" \
     -o "$SMOKE_DIR/nccl_smoke"
 run smoke-run "$SMOKE_DIR/nccl_smoke"
 grep -Eq 'NCCL_VERSION_CODE=[0-9]+' "$LOG_DIR/smoke-run.log" || die "ncclGetVersion 输出异常"
