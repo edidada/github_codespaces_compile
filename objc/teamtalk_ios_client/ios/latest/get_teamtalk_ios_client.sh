@@ -76,12 +76,10 @@ for path in (app_pbx, pods_pbx):
         s = f.read()
     s = s.replace('IPHONEOS_DEPLOYMENT_TARGET = 6.0;', 'IPHONEOS_DEPLOYMENT_TARGET = 12.0;')
     if path == pods_pbx:
-        s = s.replace('path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS7.1.sdk/',
-                      'path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk/')
+        # 旧 Pods 工程把系统框架写死到 DEVELOPER_DIR/Platforms/.../iPhoneOS7.1.sdk/System/Library/Frameworks；
+        # 现代 Xcode 需改成 SDKROOT 相对路径 System/Library/Frameworks/...（模拟器/真机 SDK 通用）。
+        s = s.replace('Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS7.1.sdk/', '')
         s = s.replace('sourceTree = DEVELOPER_DIR;', 'sourceTree = SDKROOT;')
-        # 旧 CocoaPods 的 Check Pods Manifest.lock 脚本在新工程路径下易误报，改为无害检查
-        s = re.sub(r'shellScript = "diff \\"\\$\{PODS_ROOT\}/\.\./Podfile\.lock\\".*?fi\\";',
-                   'shellScript = "echo skip pods manifest check\\\\n";', s, flags=re.S)
     with open(path, 'w', encoding='utf-8') as f:
         f.write(s)
     print('patched:', os.path.relpath(path, root))
