@@ -116,6 +116,25 @@ else:
     print('MBProgressHUD.m already patched or pattern absent')
 PY
 
+# 现代 clang 对 _update[@"oldModel"/@"newModel"] 的 numberOfItemsInSection: 等消息发送
+# 报多个候选方法歧义，统一强转为 PSTCollectionViewData *。
+python3 - "$SRC_DIR" <<'PY'
+import os, sys
+root = sys.argv[1]
+p = os.path.join(root, 'TeamTalk/Pods/PSTCollectionView/PSTCollectionView/PSTCollectionView.m')
+with open(p, 'r', encoding='utf-8') as f:
+    s = f.read()
+orig = s
+s = s.replace('_update[@"oldModel"]', '((PSTCollectionViewData *)_update[@"oldModel"])')
+s = s.replace('_update[@"newModel"]', '((PSTCollectionViewData *)_update[@"newModel"])')
+if s != orig:
+    with open(p, 'w', encoding='utf-8') as f:
+        f.write(s)
+    print('patched PSTCollectionView.m model casts')
+else:
+    print('PSTCollectionView.m already patched or pattern absent')
+PY
+
 # 检查已提交的 Pods 源码与资源脚本是否齐全
 for f in TeamTalk/TeamTalk.xcodeproj/project.pbxproj TeamTalk/Pods/Pods.xcodeproj/project.pbxproj \
          TeamTalk/Pods/Pods-resources.sh TeamTalk/Pods/Pods.xcconfig TeamTalk/TeamTalk-Info.plist; do
