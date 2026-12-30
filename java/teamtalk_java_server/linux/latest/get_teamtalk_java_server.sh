@@ -46,7 +46,7 @@ echo "javac=$(javac -version 2>&1 | head -n 1 || true)"
 echo "mvn=$(mvn -version 2>&1 | head -n 1 || true)"
 echo "nproc=$(nproc)  mem=$(free -g | awk '/^Mem:/{print $2}')G"
 df -h / | sed -n '1,2p'
-for p in git java javac jar mvn tar gzip sha256sum; do
+for p in git java javac jar mvn python3 tar gzip sha256sum; do
     command -v "$p" >/dev/null 2>&1 || die "缺少工具 $p"
 done
 
@@ -61,7 +61,20 @@ JAR_NAME="mogutalk-business-0.0.1-SNAPSHOT.jar"
 JAR_PATH="$SRC_DIR/target/$JAR_NAME"
 log "PASS: source ready version=${VERSION} commit=${SHORT_COMMIT}"
 
-echo "==== 2. 编译（Maven package，JDK 8） ===="
+echo "==== 2. 修正 POM 重复依赖并编译（Maven package，JDK 8） ===="
+# 上游 pom.xml 同时声明了 dom4j 1.6 与 1.6.1，Maven 3.10 的严格校验会直接拒绝。
+python3 - "$SRC_DIR/pom.xml" <<'PY'
+import pathlib, re, sys
+p = pathlib.Path(sys.argv[1])
+s = p.read_text(encoding='utf-8')
+pattern = r'\s*<dependency>\s*<groupId>dom4j</groupId>\s*<artifactId>dom4j</artifactId>\s*<version>1\.6\.1</version>\s*</dependency>'
+s2, n = re.subn(pattern, '', s, count=1)
+if n != 1:
+    raise SystemExit('未能定位重复的 dom4j 1.6.1 依赖块')
+p.write_text(s2, encoding='utf-8')
+print('removed duplicate dom4j 1.6.1 dependency')
+PY
+grep -c '<artifactId>dom4j</artifactId>' "$SRC_DIR/pom.xml" | grep -qx '1' || die "dom4j 依赖仍重复"
 run mvn-build mvn -B -ntp -P product -Dmaven.test.skip=true clean package
 [ -s "$JAR_PATH" ] || die "未生成 fat jar: $JAR_PATH"
 ls -lh "$JAR_PATH" | sed 's/^/  /'
