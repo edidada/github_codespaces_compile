@@ -266,7 +266,7 @@ for mod in ('mgandroid-teamtalk', 'mgttlibs'):
         for fn in os.listdir(res_dir):
             new = None
             if fn.endswith('.9.PNG'):
-                new = fn[:-7] + '.png'
+                new = fn[:-6] + '.png'
             elif fn.endswith('.PNG'):
                 new = fn[:-4] + '.png'
             if new and new != fn:
