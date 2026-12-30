@@ -325,8 +325,8 @@ if unzip -p "$APK" 'classes*.dex' | grep -aq 'Lcom/mogujie/tt/'; then
 else
     die "classes.dex 未包含 com.mogujie.tt 客户端类"
 fi
-if unzip -p "$APK" 'classes*.dex' | grep -aq 'Lio/netty/'; then
-    log "PASS: classes.dex 包含 netty 依赖类"
+if unzip -p "$APK" 'classes*.dex' | grep -aq 'Lorg/jboss/netty/'; then
+    log "PASS: classes.dex 包含 netty 依赖类（org.jboss.netty）"
 else
     die "classes.dex 未包含 netty 依赖类"
 fi
