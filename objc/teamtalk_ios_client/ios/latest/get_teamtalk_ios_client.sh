@@ -92,6 +92,30 @@ with open(os.path.join(root, 'TeamTalk/Pods/Manifest.lock'), 'w', encoding='utf-
 print('synced Pods/Manifest.lock')
 PY
 
+# 现代 clang 对 [(id)indicator setProgress:] 报多个候选方法歧义，
+# 用显式协议声明精确方法签名（MBProgressHUD 原本就是动态向 indicator 发送 setProgress:）。
+python3 - "$SRC_DIR" <<'PY'
+import os, sys
+root = sys.argv[1]
+p = os.path.join(root, 'TeamTalk/Pods/MBProgressHUD/MBProgressHUD.m')
+with open(p, 'r', encoding='utf-8') as f:
+    s = f.read()
+old = '[(id)indicator setProgress:progress];'
+new = '[(id<MBProgressHUDProgressSetter>)indicator setProgress:progress];'
+proto = '@protocol MBProgressHUDProgressSetter\n- (void)setProgress:(float)progress;\n@end\n\n'
+if old in s:
+    s = s.replace(old, new)
+    if 'MBProgressHUDProgressSetter' not in s.split('@implementation')[0]:
+        marker = '@implementation MBProgressHUD'
+        if marker in s:
+            s = s.replace(marker, proto + marker, 1)
+    with open(p, 'w', encoding='utf-8') as f:
+        f.write(s)
+    print('patched MBProgressHUD.m progress setter dispatch')
+else:
+    print('MBProgressHUD.m already patched or pattern absent')
+PY
+
 # 检查已提交的 Pods 源码与资源脚本是否齐全
 for f in TeamTalk/TeamTalk.xcodeproj/project.pbxproj TeamTalk/Pods/Pods.xcodeproj/project.pbxproj \
          TeamTalk/Pods/Pods-resources.sh TeamTalk/Pods/Pods.xcconfig TeamTalk/TeamTalk-Info.plist; do
