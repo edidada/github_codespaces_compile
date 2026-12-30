@@ -92,6 +92,30 @@ else:
     print('MessageShowView.m: setFlipped: call not found, skip')
 PY
 
+# DepartmentEntity 的 description 属性与 NSObject.description 冲突，补显式 ivar 与 @synthesize。
+python3 - "$SRC_DIR" <<'PY'
+import os, sys
+root = sys.argv[1]
+h = os.path.join(root, 'TeamTalk/net/mtalk/data/DepartmentEntity.h')
+m = os.path.join(root, 'TeamTalk/net/mtalk/data/DepartmentEntity.m')
+with open(h, 'r', encoding='utf-8') as f:
+    hs = f.read()
+if '{' not in hs.split('@interface DepartmentEntity : NSObject', 1)[1].split('\n', 1)[0]:
+    hs = hs.replace('@interface DepartmentEntity : NSObject',
+                    '@interface DepartmentEntity : NSObject {\n    NSString* _description;\n}', 1)
+    with open(h, 'w', encoding='utf-8') as f:
+        f.write(hs)
+    print('DepartmentEntity.h patched: explicit _description ivar')
+with open(m, 'r', encoding='utf-8') as f:
+    ms = f.read()
+if '@synthesize description' not in ms:
+    ms = ms.replace('@implementation DepartmentEntity',
+                    '@implementation DepartmentEntity\n@synthesize description = _description;', 1)
+    with open(m, 'w', encoding='utf-8') as f:
+        f.write(ms)
+    print('DepartmentEntity.m patched: @synthesize description')
+PY
+
 # 检查预编译 framework 的架构与完整性（只记录，不修改）
 for fw in Sparkle CrashReporter; do
     fwbin="$SRC_DIR/$fw.framework/$fw"
