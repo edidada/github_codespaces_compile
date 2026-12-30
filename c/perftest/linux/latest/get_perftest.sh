@@ -52,9 +52,10 @@ smoke_version() {
     rc=$?
     set -e
     printf '%s\n' "$out" >"$LOG_DIR/${name}.log"
-    if [ "$rc" -ne 10 ]; then
+    # upstream VERSION_EXIT 旧版本为 10，新版本为 1；只要不是启动崩溃且输出版本即可。
+    if [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ] && [ "$rc" -ne 10 ]; then
         cat "$LOG_DIR/${name}.log" >&2 || true
-        die "${name} 期望 exit=10（VERSION_EXIT），实际 ${rc}"
+        die "${name} 版本自检异常退出 rc=${rc}"
     fi
     printf '%s\n' "$out" | grep -q 'Version:' || die "${name} 未输出版本信息"
     log "PASS: ${name} -> $(printf '%s\n' "$out" | grep 'Version:' | head -n 1)"
