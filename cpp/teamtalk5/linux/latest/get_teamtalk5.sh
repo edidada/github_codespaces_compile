@@ -58,7 +58,8 @@ run apt-update sudo apt-get update -qq
 run apt-install sudo apt-get install -y --no-install-recommends \
     build-essential ca-certificates git cmake make pkg-config \
     libace-dev libace-inet-dev libace-ssl-dev libace-inet-ssl-dev \
-    libssl-dev zlib1g-dev libtinyxml2-dev libminiupnpc-dev binutils file
+    libssl-dev zlib1g-dev libtinyxml2-dev libminiupnpc-dev \
+    libspeex-dev libspeexdsp-dev binutils file
 sudo apt-get clean
 
 echo "==== 2. 解析最新 v5 稳定 tag 并取源码 ===="
