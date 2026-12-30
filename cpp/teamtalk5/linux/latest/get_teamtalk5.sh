@@ -53,11 +53,12 @@ for p in git gcc g++ cmake make pkg-config readelf nm tar gzip sha256sum; do
     command -v "$p" >/dev/null 2>&1 || die "缺少工具 $p"
 done
 
-echo "==== 1. 安装系统依赖（ACE/OpenSSL/zlib） ===="
+echo "==== 1. 安装系统依赖（ACE/ACE_INet/ACE_SSL/OpenSSL/zlib/tinyxml2/miniupnpc） ===="
 run apt-update sudo apt-get update -qq
 run apt-install sudo apt-get install -y --no-install-recommends \
     build-essential ca-certificates git cmake make pkg-config \
-    libace-dev libssl-dev zlib1g-dev binutils file
+    libace-dev libace-inet-dev libace-ssl-dev libace-inet-ssl-dev \
+    libssl-dev zlib1g-dev libtinyxml2-dev libminiupnpc-dev binutils file
 sudo apt-get clean
 
 echo "==== 2. 解析最新 v5 稳定 tag 并取源码 ===="
