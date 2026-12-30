@@ -282,6 +282,7 @@ run app-build xcodebuild \
     GCC_TREAT_WARNINGS_AS_ERRORS=NO \
     CLANG_ENABLE_MODULES=NO \
     OTHER_CFLAGS="$FW_LIST_DEF" \
+    OTHER_LDFLAGS="-framework AssetsLibrary -framework MessageUI -framework CFNetwork" \
     build
 
 APP="$SYMROOT/Release-iphonesimulator/TeamTalk.app"
