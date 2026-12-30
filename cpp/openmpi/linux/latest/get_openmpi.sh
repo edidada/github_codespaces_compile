@@ -147,7 +147,9 @@ int main(int argc, char **argv) {
 }
 EOF
 run mpicc-build "$PREFIX/bin/mpicc" -O2 "$SMOKE_DIR/mpi_hello.c" -o "$SMOKE_DIR/mpi_hello"
-run mpirun-ucx timeout 240 "$PREFIX/bin/mpirun" \
+# 托管 runner 无可用 InfiniBand/RoCE 设备：UCX 强制走 TCP/self/shared-memory，避免探测 verbs 失败。
+run mpirun-ucx env UCX_TLS=tcp,self,sm UCX_NET_DEVICES=lo UCX_LOG_LEVEL=warn \
+    timeout 240 "$PREFIX/bin/mpirun" \
     --oversubscribe --bind-to none --mca pml ucx -np 2 "$SMOKE_DIR/mpi_hello"
 grep -q 'MPI hello from rank 0 of 2' "$LOG_DIR/mpirun-ucx.log" || die "mpirun 未看到 rank 0 输出"
 grep -q 'MPI hello from rank 1 of 2' "$LOG_DIR/mpirun-ucx.log" || die "mpirun 未看到 rank 1 输出"
