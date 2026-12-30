@@ -87,15 +87,33 @@ foreach ($proj in $projects) {
 }
 Write-Log "PASS: patched $patched .vcxproj files"
 
-# VS2022 STL 不再经 <algorithm>/其它头间接引入 <stdexcept>/<iterator>（MSVC 19.4x 更严格）。
+# VS2022 STL 不再经 <algorithm>/其它头间接引入标准库头（MSVC 19.4x 更严格）。
 # 只对实际用到对应符号的源码按需补 include，插在 stdafx.h 之后以兼容预编译头。
 $includeRules = @(
-    @{ Header = 'stdexcept'; Pattern = 'std::(runtime_error|logic_error|out_of_range|invalid_argument)' },
-    @{ Header = 'iterator';  Pattern = '(std::)?(back_inserter|inserter)\s*\(' }
+    @{ Header = 'stdexcept';  Pattern = 'std::(runtime_error|logic_error|out_of_range|invalid_argument)' },
+    @{ Header = 'iterator';   Pattern = '(std::)?(back_inserter|inserter)\s*\(' },
+    @{ Header = 'string';     Pattern = 'std::string' },
+    @{ Header = 'vector';     Pattern = 'std::vector' },
+    @{ Header = 'map';        Pattern = 'std::map' },
+    @{ Header = 'list';       Pattern = 'std::list' },
+    @{ Header = 'set';        Pattern = 'std::set' },
+    @{ Header = 'deque';      Pattern = 'std::deque' },
+    @{ Header = 'utility';    Pattern = 'std::(pair|make_pair|move|forward)\b' },
+    @{ Header = 'memory';     Pattern = 'std::(shared_ptr|unique_ptr|weak_ptr|make_shared|make_unique)\b' },
+    @{ Header = 'functional'; Pattern = 'std::(function|bind|placeholders)\b' },
+    @{ Header = 'sstream';    Pattern = 'std::(stringstream|ostringstream|istringstream)\b' },
+    @{ Header = 'algorithm';  Pattern = 'std::(sort|stable_sort|find_if|copy|transform|min_element|max_element|remove_if|unique|reverse|for_each|replace|count_if)\s*\(' },
+    @{ Header = 'numeric';    Pattern = 'std::(accumulate|iota)\s*\(' }
 )
 $includePatched = 0
-$sourceFiles = Get-ChildItem -LiteralPath $ClientDir -Recurse -Include '*.cpp', '*.h' -File |
-    Where-Object { $_.FullName -notmatch '\\core\\DuiLib\\' }
+$sourceFiles = @()
+foreach ($sub in @('include', 'src', 'core')) {
+    $subPath = Join-Path $ClientDir $sub
+    if (Test-Path -LiteralPath $subPath) {
+        $sourceFiles += Get-ChildItem -LiteralPath $subPath -Recurse -Include '*.cpp', '*.h', '*.hpp' -File |
+            Where-Object { $_.FullName -notmatch '\\DuiLib\\' }
+    }
+}
 foreach ($sf in $sourceFiles) {
     $st = [System.IO.File]::ReadAllText($sf.FullName)
     $changed = $false
@@ -109,6 +127,9 @@ foreach ($sf in $sourceFiles) {
         $changed = $true
         if ($sf.Name -eq 'LogicOperationManager.cpp' -and $hdr -eq 'stdexcept') {
             Write-Log 'PASS: added <stdexcept> to LogicOperationManager.cpp'
+        }
+        if ($sf.Name -eq 'SearchLayout.h' -and $hdr -eq 'string') {
+            Write-Log 'PASS: added <string> to SearchLayout.h'
         }
     }
     if ($changed) {
