@@ -87,17 +87,36 @@ foreach ($proj in $projects) {
 }
 Write-Log "PASS: patched $patched .vcxproj files"
 
-# VS2022 STL 不再经 <algorithm> 间接引入 <stdexcept>（原文件使用 std::runtime_error）。
-$logicOp = Join-Path $ClientDir 'core\TTLogic\LogicOperationManager.cpp'
-if (Test-Path $logicOp) {
-    $lt = [System.IO.File]::ReadAllText($logicOp)
-    if ($lt -notmatch '#include\s*<stdexcept>') {
-        $lt2 = [regex]::Replace($lt, '(#include\s+"stdafx\.h")', "`$1`r`n#include <stdexcept>", 1)
-        if ($lt2 -eq $lt) { $lt2 = "#include <stdexcept>`r`n" + $lt }
-        [System.IO.File]::WriteAllText($logicOp, $lt2, [System.Text.UTF8Encoding]::new($false))
-        Write-Log 'PASS: added <stdexcept> to LogicOperationManager.cpp'
+# VS2022 STL 不再经 <algorithm>/其它头间接引入 <stdexcept>/<iterator>（MSVC 19.4x 更严格）。
+# 只对实际用到对应符号的源码按需补 include，插在 stdafx.h 之后以兼容预编译头。
+$includeRules = @(
+    @{ Header = 'stdexcept'; Pattern = 'std::(runtime_error|logic_error|out_of_range|invalid_argument)' },
+    @{ Header = 'iterator';  Pattern = '(std::)?(back_inserter|inserter)\s*\(' }
+)
+$includePatched = 0
+$sourceFiles = Get-ChildItem -LiteralPath $ClientDir -Recurse -Include '*.cpp', '*.h' -File |
+    Where-Object { $_.FullName -notmatch '\\core\\DuiLib\\' }
+foreach ($sf in $sourceFiles) {
+    $st = [System.IO.File]::ReadAllText($sf.FullName)
+    $changed = $false
+    foreach ($rule in $includeRules) {
+        $hdr = $rule.Header
+        if ($st -match ('#include\s*<' + [regex]::Escape($hdr) + '>')) { continue }
+        if ($st -notmatch $rule.Pattern) { continue }
+        $st2 = [regex]::Replace($st, '(#include\s+"[Ss]tdafx\.h"[^\r\n]*)', "`$1`r`n#include <$hdr>", 1)
+        if ($st2 -eq $st) { $st2 = "#include <$hdr>`r`n" + $st }
+        $st = $st2
+        $changed = $true
+        if ($sf.Name -eq 'LogicOperationManager.cpp' -and $hdr -eq 'stdexcept') {
+            Write-Log 'PASS: added <stdexcept> to LogicOperationManager.cpp'
+        }
+    }
+    if ($changed) {
+        [System.IO.File]::WriteAllText($sf.FullName, $st, [System.Text.UTF8Encoding]::new($false))
+        $includePatched++
     }
 }
+Write-Log "PASS: include compatibility patched $includePatched source files"
 
 $sln = Join-Path $ClientDir 'solution\teamtalk.sln'
 if (-not (Test-Path $sln)) { throw "未找到解决方案 $sln" }
