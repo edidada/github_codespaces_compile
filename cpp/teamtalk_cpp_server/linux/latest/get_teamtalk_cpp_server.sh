@@ -69,11 +69,21 @@ cd "$SRC_DIR/cpp/src"
 run build ./build.sh version "$VERSION"
 grep -E '^server start listen|Build OK|OK!' "$LOG_DIR/build.log" | sed -n '1,40p' || true
 
+missing=0
 for b in login_server/login_server route_server/route_server msg_server/msg_server \
          file_server/file_server msfs/msfs tools/daeml; do
-    [ -x "$SRC_DIR/cpp/src/$b" ] || die "缺少编译产物 $b"
-    file "$SRC_DIR/cpp/src/$b" | grep -q 'ELF 64-bit' || die "$b 不是 ELF 可执行文件"
+    if [ ! -x "$SRC_DIR/cpp/src/$b" ]; then
+        echo "缺少编译产物: $b" >&2
+        missing=1
+        continue
+    fi
+    file "$SRC_DIR/cpp/src/$b" | grep -q 'ELF 64-bit' || { echo "$b 不是 ELF 可执行文件" >&2; missing=1; }
 done
+if [ "$missing" -ne 0 ]; then
+    echo "---- build.log 末尾 ----" >&2
+    tail -n 300 "$LOG_DIR/build.log" >&2 || true
+    die "部分 C++ 组件编译失败"
+fi
 log "PASS: 编译产物齐全（login/route/msg/file/msfs/daeml）"
 
 echo "==== 4. 冒烟：服务端 -v 版本自检 + msfs 依赖检查 ===="
