@@ -254,6 +254,29 @@ for mod in ('mgandroid-teamtalk', 'mgttlibs'):
                     f.write(s2)
                 count += 1
 print(f'patched FloatMath in {count} Java files')
+
+# 旧仓库有资源文件使用大写 .PNG 扩展名，Linux 上 aapt2 只识别小写扩展名；
+# 另外 tt_show_head_toast_bg.9.PNG 实际并非合法 nine-patch（无 npTc 块），改为普通 .png。
+renamed = []
+for mod in ('mgandroid-teamtalk', 'mgttlibs'):
+    for res_name in os.listdir(os.path.join(root, mod, 'res')) if os.path.isdir(os.path.join(root, mod, 'res')) else []:
+        res_dir = os.path.join(root, mod, 'res', res_name)
+        if not os.path.isdir(res_dir):
+            continue
+        for fn in os.listdir(res_dir):
+            new = None
+            if fn.endswith('.9.PNG'):
+                new = fn[:-7] + '.png'
+            elif fn.endswith('.PNG'):
+                new = fn[:-4] + '.png'
+            if new and new != fn:
+                src = os.path.join(res_dir, fn)
+                dst = os.path.join(res_dir, new)
+                if os.path.exists(dst):
+                    os.remove(dst)
+                os.rename(src, dst)
+                renamed.append((mod + '/res/' + res_name + '/' + fn, new))
+print(f'renamed {len(renamed)} uppercase resource files: {renamed}')
 PY
 
 echo "==== 4. 下载 Gradle ${GRADLE_VERSION} ===="
