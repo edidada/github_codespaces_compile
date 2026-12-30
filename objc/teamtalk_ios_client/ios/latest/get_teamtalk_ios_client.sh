@@ -161,6 +161,24 @@ else:
     print('DDCONSTANT.h already defines SERVER_IP/SERVER_PORT')
 PY
 
+# ContactAvatarTools.ButtonSelectBlock 定义为 void(^)(int)，上游 block 字面量写成 NSInteger；
+# 64 位下两者不兼容（硬错误），按 typedef 改为 int。
+python3 - "$SRC_DIR" <<'PY'
+import os, sys
+root = sys.argv[1]
+p = os.path.join(root, 'TeamTalk/IOSDuoduo/VC/ContactsViewController.m')
+with open(p, 'r', encoding='utf-8') as f:
+    s = f.read()
+orig = s
+s = s.replace('self.tools.block=^(NSInteger index){', 'self.tools.block=^(int index){')
+if s != orig:
+    with open(p, 'w', encoding='utf-8') as f:
+        f.write(s)
+    print('patched ContactsViewController.m ButtonSelectBlock signature')
+else:
+    print('ContactsViewController.m already patched or pattern absent')
+PY
+
 # 检查已提交的 Pods 源码与资源脚本是否齐全
 for f in TeamTalk/TeamTalk.xcodeproj/project.pbxproj TeamTalk/Pods/Pods.xcodeproj/project.pbxproj \
          TeamTalk/Pods/Pods-resources.sh TeamTalk/Pods/Pods.xcconfig TeamTalk/TeamTalk-Info.plist; do
