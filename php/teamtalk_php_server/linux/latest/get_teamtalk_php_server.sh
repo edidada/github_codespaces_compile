@@ -49,9 +49,16 @@ for p in git php tar gzip sha256sum; do
 done
 
 echo "==== 1. 系统依赖（PHP CLI 及常用扩展） ===="
-run apt-update sudo apt-get update -qq
-run apt-install sudo apt-get install -y --no-install-recommends \
-    ca-certificates git php-cli php-mbstring php-xml php-sqlite3 php-mysql
+if ! command -v php >/dev/null 2>&1; then
+    run apt-update sudo apt-get update -qq
+    run apt-install sudo apt-get install -y --no-install-recommends \
+        ca-certificates git php-cli php-mbstring php-xml php-sqlite3 php-mysql
+else
+    for ext in mbstring xml pdo_sqlite pdo_mysql; do
+        php -m | grep -qi "^${ext}$" || die "当前 PHP 缺少扩展 ${ext}"
+    done
+    log "PASS: 使用工作流预装的 PHP $(php -r 'echo PHP_VERSION;')"
+fi
 
 echo "==== 2. 取源码（mogutt/TTPHPServer develop） ===="
 run clone git -c core.autocrlf=false clone --depth=1 --single-branch \
