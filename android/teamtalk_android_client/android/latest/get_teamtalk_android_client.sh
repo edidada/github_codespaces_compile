@@ -48,10 +48,34 @@ run() {
 
 echo "==== 0. 宿主环境 ===="
 uname -a
-echo "java=$(java -version 2>&1 | head -n 1 || true)"
+echo "system java=$(java -version 2>&1 | head -n 1 || true)"
 for p in git curl unzip python3 tar gzip sha256sum java; do
     command -v "$p" >/dev/null 2>&1 || die "缺少工具 $p"
 done
+
+# 选择与 Gradle 8.9 / AGP 8.7 兼容的 JDK（17 或 21）；runner 默认可能是 JDK 25
+JAVA_HOME_FOUND=""
+while IFS= read -r jbin; do
+    hv="$("$jbin" -version 2>&1 | head -n 1 || true)"
+    case "$hv" in
+        *'"17.'*|*'"21.'*)
+            JAVA_HOME_FOUND="$(dirname "$(dirname "$jbin")")"
+            break
+            ;;
+    esac
+done < <(find /usr/lib/jvm /opt/hostedtoolcache -maxdepth 5 -type f -path '*/bin/java' 2>/dev/null | sort)
+if [ -z "$JAVA_HOME_FOUND" ]; then
+    log "未找到 JDK 17/21，安装 openjdk-17-jdk-headless"
+    run apt-update sudo apt-get update -qq
+    run apt-java sudo apt-get install -y -qq --no-install-recommends openjdk-17-jdk-headless
+    for cand in /usr/lib/jvm/java-17-openjdk-amd64 /usr/lib/jvm/java-17-openjdk; do
+        if [ -x "$cand/bin/java" ]; then JAVA_HOME_FOUND="$cand"; break; fi
+    done
+fi
+[ -n "$JAVA_HOME_FOUND" ] && [ -x "$JAVA_HOME_FOUND/bin/java" ] || die "无法准备 JDK 17/21"
+export JAVA_HOME="$JAVA_HOME_FOUND"
+export PATH="$JAVA_HOME/bin:$PATH"
+log "JAVA_HOME=$JAVA_HOME ($(java -version 2>&1 | head -n 1))"
 
 # 定位 Android SDK
 SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
@@ -76,7 +100,7 @@ log "PASS: source ready branch=${BRANCH} commit=${SHORT_COMMIT}"
 echo "==== 2. 选择/准备 Android SDK 平台与 build-tools ===="
 COMPILE_SDK=""
 for v in 35 34 33; do
-    if [ -d "$SDK_DIR/platforms/android-$v" ]; then COMPILE_SDK="35"; COMPILE_SDK="$v"; break; fi
+    if [ -d "$SDK_DIR/platforms/android-$v" ]; then COMPILE_SDK="$v"; break; fi
 done
 SDKMANAGER="$(find "$SDK_DIR/cmdline-tools" -maxdepth 3 -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1 || true)"
 if [ -z "$COMPILE_SDK" ]; then
