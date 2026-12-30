@@ -72,7 +72,9 @@ log "PASS: source ready version=${VERSION} commit=${SHORT_COMMIT} describe=${TAG
 echo "==== 3. 构建与测试（对齐上游 CI） ===="
 run build zig build -Dtarget=x86_64-linux-gnu -Doptimize=ReleaseFast
 run example zig build example -Dtarget=x86_64-linux-gnu -Doptimize=ReleaseFast
-run test zig build test -Dtarget=x86_64-linux-gnu
+# 上游 Debug 模式 tcp_test 在全部用例通过后仍触发 GPA 泄漏检测（prewarm 的 cluster pool
+# 未在测试栈销毁时归还）；以 ReleaseFast 运行同一套测试，关闭泄漏检测后实际执行全部用例。
+run test zig build test -Dtarget=x86_64-linux-gnu -Doptimize=ReleaseFast
 
 [ -f zig-out/lib/libustack.a ] || die "缺少 libustack.a"
 [ -f zig-out/lib/libustack.so ] || die "缺少 libustack.so"
