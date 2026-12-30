@@ -77,12 +77,27 @@ foreach ($proj in $projects) {
     # 保留原工程的库顺序：MFC 库必须排在 CRT 之前（否则 DllMain 重复定义）。
     $new = [regex]::Replace($new, 'mfcs120ud\.lib', 'mfcs140ud.lib')
     $new = [regex]::Replace($new, 'mfcs120u\.lib', 'mfcs140u.lib')
+    # 旧 Winsock/CRT API 在现代 SDK 中触发 C4996 错误（SDL 检查），统一加兼容宏。
+    $prep = '_WINSOCK_DEPRECATED_NO_WARNINGS;_CRT_SECURE_NO_WARNINGS;_SCL_SECURE_NO_WARNINGS;'
+    $new = [regex]::Replace($new, '<PreprocessorDefinitions>(?!_WINSOCK_DEPRECATED_NO_WARNINGS;)', "<PreprocessorDefinitions>$prep")
     if ($new -ne $text) {
         [System.IO.File]::WriteAllText($proj.FullName, $new, [System.Text.UTF8Encoding]::new($false))
         $patched++
     }
 }
 Write-Log "PASS: patched $patched .vcxproj files"
+
+# VS2022 STL 不再经 <algorithm> 间接引入 <stdexcept>（原文件使用 std::runtime_error）。
+$logicOp = Join-Path $ClientDir 'core\TTLogic\LogicOperationManager.cpp'
+if (Test-Path $logicOp) {
+    $lt = [System.IO.File]::ReadAllText($logicOp)
+    if ($lt -notmatch '#include\s*<stdexcept>') {
+        $lt2 = [regex]::Replace($lt, '(#include\s+"stdafx\.h")', "`$1`r`n#include <stdexcept>", 1)
+        if ($lt2 -eq $lt) { $lt2 = "#include <stdexcept>`r`n" + $lt }
+        [System.IO.File]::WriteAllText($logicOp, $lt2, [System.Text.UTF8Encoding]::new($false))
+        Write-Log 'PASS: added <stdexcept> to LogicOperationManager.cpp'
+    }
+}
 
 $sln = Join-Path $ClientDir 'solution\teamtalk.sln'
 if (-not (Test-Path $sln)) { throw "未找到解决方案 $sln" }
