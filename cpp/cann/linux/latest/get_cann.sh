@@ -130,7 +130,7 @@ log "toolkit 下载完成大小 $(ls -lh "$TOOLKIT_RUN" | awk '{print $5}')"
 
 TOOLKIT_PARENT="$WORK_DIR/ascend"
 mkdir -p "$TOOLKIT_PARENT"
-run toolkit-install "$TOOLKIT_RUN" --install --install-path="$TOOLKIT_PARENT"
+run toolkit-install "$TOOLKIT_RUN" --quiet --install --install-path="$TOOLKIT_PARENT"
 rm -f "$TOOLKIT_RUN"
 SET_ENV_FILE="$(find "$TOOLKIT_PARENT" -maxdepth 4 -name set_env.sh -print | head -n 1)"
 [ -n "$SET_ENV_FILE" ] || { find "$TOOLKIT_PARENT" -maxdepth 3 -print | sed -n '1,80p' || true; die "toolkit 安装后未找到 set_env.sh"; }
