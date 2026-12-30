@@ -179,6 +179,32 @@ else:
     print('ContactsViewController.m already patched or pattern absent')
 PY
 
+# ARC 下 objc_unretainedPointer/objc_unretainedObject 已被标记为不可用（硬错误），
+# 将 AQ 视图框架中的旧式非托管转换统一替换为等价的 __bridge 桥接转换。
+python3 - "$SRC_DIR" <<'PY'
+import os, sys
+root = sys.argv[1]
+aq_dir = os.path.join(root, 'TeamTalk/IOSDuoduo/ThridFramework/AQ')
+changed = []
+for name in sorted(os.listdir(aq_dir)):
+    if not name.endswith(('.m', '.h')):
+        continue
+    p = os.path.join(aq_dir, name)
+    with open(p, 'r', encoding='utf-8') as f:
+        s = f.read()
+    orig = s
+    s = s.replace('objc_unretainedPointer(', '(__bridge void *)(')
+    s = s.replace('objc_unretainedObject(', '(__bridge id)(')
+    if s != orig:
+        with open(p, 'w', encoding='utf-8') as f:
+            f.write(s)
+        changed.append(name)
+if changed:
+    print('patched AQ bridge casts:', ', '.join(changed))
+else:
+    print('AQ bridge casts already patched or pattern absent')
+PY
+
 # 检查已提交的 Pods 源码与资源脚本是否齐全
 for f in TeamTalk/TeamTalk.xcodeproj/project.pbxproj TeamTalk/Pods/Pods.xcodeproj/project.pbxproj \
          TeamTalk/Pods/Pods-resources.sh TeamTalk/Pods/Pods.xcconfig TeamTalk/TeamTalk-Info.plist; do
