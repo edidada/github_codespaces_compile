@@ -174,7 +174,7 @@ tar -C "$WORK_DIR/pkg" -czf "$ART_DIR/${PKG_NAME}.tar.gz" "$PKG_NAME"
     echo "==== readelf libTeamTalk5Pro.so ===="
     cat "$LOG_DIR/readelf-teamttalk5pro.log"
     echo "==== exported TT_ symbols ===="
-    grep -E ' TT_' "$LOG_DIR/nm-teamttalk5.log" | head -n 40
+    grep -E ' TT_' "$LOG_DIR/nm-teamttalk5.log" | sed -n '1,40p'
     echo "==== smoke ===="
     cat "$LOG_DIR/smoke-run.log"
 } >"$ART_DIR/BUILD_SMOKE.log"
