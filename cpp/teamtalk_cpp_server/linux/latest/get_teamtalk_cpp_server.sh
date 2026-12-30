@@ -66,6 +66,9 @@ log "PASS: source ready version=${VERSION} commit=${SHORT_COMMIT}"
 
 echo "==== 3. 编译 C++ 服务端（build.sh version ${VERSION}） ===="
 cd "$SRC_DIR/cpp/src"
+# 2013 年代码的 Portable.h 自定义 byte 与 C++17 std::byte 冲突，msfs 固定用 gnu++11。
+sed -i 's/^CFLAGS=/CFLAGS=-std=gnu++11 /' "$SRC_DIR/cpp/src/msfs/Makefile"
+grep -q '^CFLAGS=-std=gnu++11 ' "$SRC_DIR/cpp/src/msfs/Makefile" || die "未能为 msfs Makefile 注入 gnu++11"
 run build ./build.sh version "$VERSION"
 grep -E '^server start listen|Build OK|OK!' "$LOG_DIR/build.log" | sed -n '1,40p' || true
 
