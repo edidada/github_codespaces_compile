@@ -75,21 +75,36 @@ with open(path, 'w', encoding='utf-8') as f:
 print('pbxproj patched: deployment target 10.13, stale search path removed')
 PY
 
-# 现代 macOS SDK 的 NSView 不再声明 setFlipped:，改为运行时可选调用，兼容旧行为且不崩溃。
-python3 - "$SRC_DIR/TeamTalk/modules/Chatting/MessageShowView.m" <<'PY'
-import sys
-path = sys.argv[1]
-with open(path, 'r', encoding='utf-8') as f:
-    s = f.read()
-old = '[self.documentView setFlipped:YES];'
-new = 'if ([self.documentView respondsToSelector:@selector(setFlipped:)]) { [(id)self.documentView setFlipped:YES]; }'
-if old in s:
-    s = s.replace(old, new)
-    with open(path, 'w', encoding='utf-8') as f:
-        f.write(s)
-    print('MessageShowView.m patched: guarded setFlipped: call')
-else:
-    print('MessageShowView.m: setFlipped: call not found, skip')
+# 现代 macOS SDK 的 NSView 不再声明 setFlipped:，全工程改为运行时可选调用，兼容旧行为且不崩溃。
+python3 - "$SRC_DIR/TeamTalk" <<'PY'
+import os, re, sys
+root = sys.argv[1]
+pat = re.compile(r'\[([^\[\]\n]+?)\s+setFlipped:(YES|NO)\];')
+changed = 0
+for dirpath, _, files in os.walk(root):
+    for fn in files:
+        if not fn.endswith(('.m', '.mm', '.h')):
+            continue
+        p = os.path.join(dirpath, fn)
+        with open(p, 'r', encoding='utf-8', errors='replace') as f:
+            lines = f.read().splitlines(True)
+        out = []
+        touched = False
+        for line in lines:
+            if 'setFlipped:' in line and not line.lstrip().startswith('//'):
+                def repl(m):
+                    return 'if ([%s respondsToSelector:@selector(setFlipped:)]) { [(id)%s setFlipped:%s]; }' % (m.group(1), m.group(1), m.group(2))
+                nl = pat.sub(repl, line)
+                if nl != line:
+                    touched = True
+                    line = nl
+            out.append(line)
+        if touched:
+            with open(p, 'w', encoding='utf-8') as f:
+                f.writelines(out)
+            changed += 1
+            print('guarded setFlipped in', os.path.relpath(p, root))
+print(f'setFlipped compatibility patched {changed} files')
 PY
 
 # DepartmentEntity 的 description 属性与 NSObject.description 冲突，补显式 ivar 与 @synthesize。
