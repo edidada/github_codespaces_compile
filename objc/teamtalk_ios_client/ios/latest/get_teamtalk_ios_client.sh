@@ -115,6 +115,7 @@ run pods-build xcodebuild \
     CODE_SIGN_IDENTITY="" \
     DEVELOPMENT_TEAM="" \
     GCC_TREAT_WARNINGS_AS_ERRORS=NO \
+    CLANG_ENABLE_MODULES=NO \
     OTHER_CFLAGS="$FW_LIST_DEF" \
     build
 
@@ -134,6 +135,7 @@ run app-build xcodebuild \
     CODE_SIGN_IDENTITY="" \
     DEVELOPMENT_TEAM="" \
     GCC_TREAT_WARNINGS_AS_ERRORS=NO \
+    CLANG_ENABLE_MODULES=NO \
     OTHER_CFLAGS="$FW_LIST_DEF" \
     build
 
