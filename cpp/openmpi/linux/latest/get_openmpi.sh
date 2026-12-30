@@ -110,11 +110,9 @@ run install make install
 [ -x "$PREFIX/bin/mpirun" ] || die "安装后缺少 mpirun"
 [ -x "$PREFIX/bin/mpicc" ] || die "安装后缺少 mpicc"
 [ -x "$PREFIX/bin/ompi_info" ] || die "安装后缺少 ompi_info"
-PML_UCX="$(find "$PREFIX" -name 'mca_pml_ucx.so' -print -quit || true)"
-[ -n "$PML_UCX" ] || die "未构建 PML UCX 组件（mca_pml_ucx.so）"
-log "PASS: 安装完成，PML UCX=${PML_UCX}"
 LIBDIR="$(dirname "$(find "$PREFIX" -name 'libmpi.so' -print -quit || true)")"
 [ -d "$LIBDIR" ] || die "未找到 libmpi.so"
+log "PASS: 安装完成 libdir=${LIBDIR}（UCX PML 以静态 MCA 组件编入）"
 
 echo "==== 5. 冒烟：版本 + mpicc 编译 + mpirun (PML UCX) 2 ranks ===="
 mkdir -p "$SMOKE_DIR"
@@ -125,7 +123,9 @@ export OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1
 
 run mpirun-version "$PREFIX/bin/mpirun" --version
 run ompi-info-version "$PREFIX/bin/ompi_info" --version
-grep -Ei 'ucx|pml' "$LOG_DIR/ompi-info-version.log" | sed -n '1,40p' || true
+run ompi-info-pml-ucx "$PREFIX/bin/ompi_info" --param pml ucx --level 9
+grep -qi 'ucx' "$LOG_DIR/ompi-info-pml-ucx.log" || die "ompi_info 未列出 PML UCX 组件"
+log "PASS: PML UCX 组件可用（$(grep -m1 -i 'pml: ucx\\|component.*ucx' "$LOG_DIR/ompi-info-pml-ucx.log" || echo 'see log')）"
 
 cat >"$SMOKE_DIR/mpi_hello.c" <<'EOF'
 #include <mpi.h>
@@ -173,6 +173,9 @@ tar -C "$WORK_DIR/pkg" -czf "$ART_DIR/${PKG_NAME}.tar.gz" "$PKG_NAME"
     echo
     echo "==== ompi_info --version ===="
     cat "$LOG_DIR/ompi-info-version.log"
+    echo
+    echo "==== ompi_info --param pml ucx --level 9 ===="
+    cat "$LOG_DIR/ompi-info-pml-ucx.log"
     echo
     echo "==== mpirun PML UCX 2 ranks ===="
     cat "$LOG_DIR/mpirun-ucx.log"
