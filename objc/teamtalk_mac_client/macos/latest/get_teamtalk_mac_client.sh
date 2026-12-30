@@ -75,6 +75,23 @@ with open(path, 'w', encoding='utf-8') as f:
 print('pbxproj patched: deployment target 10.13, stale search path removed')
 PY
 
+# 现代 macOS SDK 的 NSView 不再声明 setFlipped:，改为运行时可选调用，兼容旧行为且不崩溃。
+python3 - "$SRC_DIR/TeamTalk/modules/Chatting/MessageShowView.m" <<'PY'
+import sys
+path = sys.argv[1]
+with open(path, 'r', encoding='utf-8') as f:
+    s = f.read()
+old = '[self.documentView setFlipped:YES];'
+new = 'if ([self.documentView respondsToSelector:@selector(setFlipped:)]) { [(id)self.documentView setFlipped:YES]; }'
+if old in s:
+    s = s.replace(old, new)
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(s)
+    print('MessageShowView.m patched: guarded setFlipped: call')
+else:
+    print('MessageShowView.m: setFlipped: call not found, skip')
+PY
+
 # 检查预编译 framework 的架构与完整性（只记录，不修改）
 for fw in Sparkle CrashReporter; do
     fwbin="$SRC_DIR/$fw.framework/$fw"
