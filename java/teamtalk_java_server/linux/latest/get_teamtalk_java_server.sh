@@ -71,10 +71,21 @@ pattern = r'\s*<dependency>\s*<groupId>dom4j</groupId>\s*<artifactId>dom4j</arti
 s2, n = re.subn(pattern, '', s, count=1)
 if n != 1:
     raise SystemExit('未能定位重复的 dom4j 1.6.1 依赖块')
+# Maven 3.10 默认解析到 maven-assembly-plugin 3.8.0，其 assembly 目标已移除；固定 3.7.1 并改用 single。
+s2, n = re.subn(
+    r'(<artifactId>maven-assembly-plugin</artifactId>)',
+    r'\1\n\t\t\t\t<version>3.7.1</version>',
+    s2, count=1)
+if n != 1:
+    raise SystemExit('未能定位 maven-assembly-plugin')
+s2, n = re.subn(r'<goal>assembly</goal>', '<goal>single</goal>', s2, count=1)
+if n != 1:
+    raise SystemExit('未能定位 maven-assembly-plugin 的 assembly 目标')
 p.write_text(s2, encoding='utf-8')
-print('removed duplicate dom4j 1.6.1 dependency')
+print('removed duplicate dom4j 1.6.1 dependency; pinned maven-assembly-plugin 3.7.1 single')
 PY
 grep -c '<artifactId>dom4j</artifactId>' "$SRC_DIR/pom.xml" | grep -qx '1' || die "dom4j 依赖仍重复"
+grep -q '<version>3.7.1</version>' "$SRC_DIR/pom.xml" || die "未固定 maven-assembly-plugin 版本"
 run mvn-build mvn -B -ntp -P product -Dmaven.test.skip=true clean package
 [ -s "$JAR_PATH" ] || die "未生成 fat jar: $JAR_PATH"
 ls -lh "$JAR_PATH" | sed 's/^/  /'
