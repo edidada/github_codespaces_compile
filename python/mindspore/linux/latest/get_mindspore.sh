@@ -91,6 +91,25 @@ VERSION="${TAG#v}"
     || die "metadef 子模块未就绪"
 log "PASS: source ready version=${VERSION} commit=${SHORT_COMMIT}"
 
+# GitLab 动态生成的 pocketfft release_for_eigen.zip 每次下载 SHA256 都会变化，
+# 与上游写死的校验值不匹配；改用上游 ENABLE_GITEE 分支使用的 MindSpore 官方镜像，
+# 该镜像 SHA256 与上游期望值完全一致。
+run patch-pocketfft python3 - "$SRC_DIR" <<'PY'
+import os, sys
+p = os.path.join(sys.argv[1], 'cmake/external_libs/pocketfft.cmake')
+with open(p, encoding='utf-8') as f:
+    s = f.read()
+old = 'https://gitlab.mpcdf.mpg.de/mtr/pocketfft/-/archive/release_for_eigen/pocketfft-release_for_eigen.zip'
+new = 'https://tools.mindspore.cn/libs/pocketfft/pocketfft-release_for_eigen.zip'
+if old in s:
+    s = s.replace(old, new)
+    with open(p, 'w', encoding='utf-8') as f:
+        f.write(s)
+    print('patched pocketfft URL')
+else:
+    print('pocketfft URL already patched or pattern absent')
+PY
+
 echo "==== 3. 编译 MindSpore CPU 版本（Release, wheel） ===="
 # 关闭可选组件以控制体积/耗时：-z off 禁用 minddata/mindrecord，
 # -K off 禁用 AKG，-B off 禁用 debugger（避免构建 gRPC），-P off/-D off 禁用 dump。
