@@ -107,9 +107,9 @@ echo "==== 5. 冒烟：ucx_info + ucp_hello_world 本机通信 ===="
 mkdir -p "$SMOKE_DIR"
 export LD_LIBRARY_PATH="$LIBDIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 run ucx-info-version "$PREFIX/bin/ucx_info" -v
-grep -q "UCX version: ${VERSION}" "$LOG_DIR/ucx-info-version.log" \
-    || grep -q "UCX version" "$LOG_DIR/ucx-info-version.log" \
-    || die "ucx_info -v 未输出版本"
+grep -q "Library version: ${VERSION}" "$LOG_DIR/ucx-info-version.log" \
+    || grep -q "API headers version: ${VERSION}" "$LOG_DIR/ucx-info-version.log" \
+    || die "ucx_info -v 未输出版本 ${VERSION}"
 run ucx-info-devices "$PREFIX/bin/ucx_info" -d
 grep -qi 'tcp' "$LOG_DIR/ucx-info-devices.log" || die "ucx_info -d 未列出 tcp 传输层"
 grep -Eqi 'verbs|rdmacm' "$LOG_DIR/ucx-info-devices.log" \
@@ -153,8 +153,8 @@ if [ "$server_rc" -ne 0 ]; then
     cat "$LOG_DIR/ucp-server.log" >&2 || true
     die "UCP hello world 服务端退出码 ${server_rc}"
 fi
-grep -qi 'hello' "$LOG_DIR/ucp-client.log" || die "UCP 客户端输出中未看到 hello"
-grep -qi 'hello' "$LOG_DIR/ucp-server.log" || die "UCP 服务端输出中未看到 hello"
+grep -q 'UCP TEST SUCCESS' "$LOG_DIR/ucp-client.log" || die "UCP 客户端未报告测试成功"
+grep -q 'flush_ep completed with status 0' "$LOG_DIR/ucp-server.log" || die "UCP 服务端未正常完成"
 log "PASS: UCP hello world 客户端/服务端通信完成"
 
 echo "==== 6. 打包产物 ===="
