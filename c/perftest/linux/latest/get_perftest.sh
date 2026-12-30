@@ -74,7 +74,7 @@ echo "==== 1. 系统依赖 ===="
 run apt-update sudo apt-get update -qq
 run apt-install sudo apt-get install -y --no-install-recommends \
     build-essential autoconf automake libtool libtool-bin pkg-config \
-    git ca-certificates libibverbs-dev librdmacm-dev \
+    git ca-certificates libibverbs-dev librdmacm-dev libibumad-dev \
     libnl-3-dev libnl-route-3-dev libudev-dev
 export PATH="$PATH:/sbin:/usr/sbin"
 
