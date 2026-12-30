@@ -205,6 +205,30 @@ else:
     print('AQ bridge casts already patched or pattern absent')
 PY
 
+# 现代 clang 禁止直接把 IMP 当可变参数函数调用，需先强转为准确的原型再调用；
+# AQGridView 通过 method_getImplementation 手工调用 -[UIView hitTest:withEvent:]。
+python3 - "$SRC_DIR" <<'PY'
+import os, sys
+root = sys.argv[1]
+p = os.path.join(root, 'TeamTalk/IOSDuoduo/ThridFramework/AQ/AQGridView.m')
+with open(p, 'r', encoding='utf-8') as f:
+    s = f.read()
+old = ('\tMethod method = class_getInstanceMethod( [UIView class], @selector(hitTest:withEvent:) );\n'
+       '\tIMP imp = method_getImplementation( method );\n'
+       '\treturn ( (UIView *)imp(self, @selector(hitTest:withEvent:), point, event) ); // -[UIView hitTest:withEvent:]\n')
+new = ('\tMethod method = class_getInstanceMethod( [UIView class], @selector(hitTest:withEvent:) );\n'
+       '\tIMP imp = method_getImplementation( method );\n'
+       '\ttypedef UIView *(*AQHitTestIMP)(id, SEL, CGPoint, UIEvent *);\n'
+       '\treturn ( ((AQHitTestIMP)imp)(self, @selector(hitTest:withEvent:), point, event) ); // -[UIView hitTest:withEvent:]\n')
+if old in s:
+    s = s.replace(old, new, 1)
+    with open(p, 'w', encoding='utf-8') as f:
+        f.write(s)
+    print('patched AQGridView.m IMP call cast')
+else:
+    print('AQGridView.m already patched or pattern absent')
+PY
+
 # 检查已提交的 Pods 源码与资源脚本是否齐全
 for f in TeamTalk/TeamTalk.xcodeproj/project.pbxproj TeamTalk/Pods/Pods.xcodeproj/project.pbxproj \
          TeamTalk/Pods/Pods-resources.sh TeamTalk/Pods/Pods.xcconfig TeamTalk/TeamTalk-Info.plist; do
@@ -231,6 +255,14 @@ run pods-build xcodebuild \
     CLANG_ENABLE_MODULES=NO \
     OTHER_CFLAGS="$FW_LIST_DEF" \
     build
+
+# 旧版 CocoaPods 的 Pods 聚合目标只归档 Pods-dummy.m，而 App 只链接 libPods.a；
+# 将 7 个 Pod 静态库合并进 libPods.a，避免 App 链接时缺少 AFNetworking/FMDB 等符号。
+PODS_SYMROOT="$SYMROOT/Release-iphonesimulator"
+[ -d "$PODS_SYMROOT" ] || die "未生成 Pods 静态库目录: $PODS_SYMROOT"
+POD_LIBS=("$PODS_SYMROOT"/libPods-*.a)
+[ "${#POD_LIBS[@]}" -ge 7 ] || die "Pods 静态库数量不足: ${#POD_LIBS[@]}"
+run pods-aggregate libtool -static -o "$PODS_SYMROOT/libPods.a" "${POD_LIBS[@]}"
 
 echo "==== 4. 编译 TeamTalk.app（iphonesimulator arm64 Release） ===="
 run app-build xcodebuild \
