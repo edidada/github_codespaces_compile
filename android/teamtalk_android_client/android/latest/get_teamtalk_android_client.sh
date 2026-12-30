@@ -220,6 +220,7 @@ android {
         }
     }
     lint { abortOnError false; checkReleaseBuilds false }
+    useLibrary 'org.apache.http.legacy'
     packagingOptions {
         jniLibs { useLegacyPackaging = true }
     }
@@ -227,7 +228,6 @@ android {
 dependencies {
     implementation project(':mgttlibs')
     implementation files('libs/netty-3.6.6.Final.jar')
-    compileOnly 'org.apache.httpcomponents:httpclient:4.5.14'
 }
 EOF
 
