@@ -81,7 +81,7 @@ export PATH="$PATH:/sbin:/usr/sbin"
 echo "==== 2. 解析最新稳定版本并取源码 ===="
 TAG="$(git ls-remote --tags --refs "$REPO_URL" \
     | awk '{print $2}' | sed 's#refs/tags/##' \
-    | grep -E '^(perftest-)?[0-9]{2}\.[0-9]+\.[0-9]+$' \
+    | grep -E '^[0-9]{2}\.[0-9]+\.[0-9]+$' \
     | sort -V | tail -n 1 || true)"
 [ -n "$TAG" ] || die "无法从上游 tag 解析 perftest 稳定版本"
 log "最新稳定 tag=${TAG}"
