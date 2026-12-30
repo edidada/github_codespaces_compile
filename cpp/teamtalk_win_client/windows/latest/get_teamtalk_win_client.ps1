@@ -74,7 +74,9 @@ $projects = Get-ChildItem -LiteralPath $ClientDir -Recurse -Filter '*.vcxproj'
 foreach ($proj in $projects) {
     $text = [System.IO.File]::ReadAllText($proj.FullName)
     $new = [regex]::Replace($text, '<PlatformToolset>v120(?:_xp)?</PlatformToolset>', '<PlatformToolset>v143</PlatformToolset>')
-    $new = [regex]::Replace($new, ';?(?:mfcs120ud\.lib|mfcs120u\.lib|MSVCRTD\.lib|MSVCRT\.lib);?', '')
+    # 保留原工程的库顺序：MFC 库必须排在 CRT 之前（否则 DllMain 重复定义）。
+    $new = [regex]::Replace($new, 'mfcs120ud\.lib', 'mfcs140ud.lib')
+    $new = [regex]::Replace($new, 'mfcs120u\.lib', 'mfcs140u.lib')
     if ($new -ne $text) {
         [System.IO.File]::WriteAllText($proj.FullName, $new, [System.Text.UTF8Encoding]::new($false))
         $patched++
