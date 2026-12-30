@@ -17,7 +17,6 @@ WORK_DIR="$(pwd)/_${NAME}_build"
 LOG_DIR="$WORK_DIR/logs"
 ART_DIR="$WORK_DIR/artifacts"
 SRC_DIR="$WORK_DIR/ponytail"
-VENV_DIR="$WORK_DIR/venv"
 rm -rf "$WORK_DIR"
 mkdir -p "$LOG_DIR" "$ART_DIR"
 
@@ -52,9 +51,9 @@ echo "nproc=$(nproc)  mem=$(free -g | awk '/^Mem:/{print $2}')G"
 df -h / | sed -n '1,2p'
 echo "node=$(node --version 2>&1 || true)  npm=$(npm --version 2>&1 || true)  python3=$(python3 --version 2>&1 || true)"
 
-echo "==== 1. 系统依赖（python venv） ===="
+echo "==== 1. 系统依赖（Python + pandas） ===="
 run apt-update sudo apt-get update -qq
-run apt-install sudo apt-get install -y --no-install-recommends python3-venv
+run apt-install sudo apt-get install -y --no-install-recommends python3-pandas
 
 echo "==== 2. 取源码 ===="
 run clone git -c core.autocrlf=false clone --quiet --depth=50 --branch "$BRANCH" --tags "$REPO_URL" "$SRC_DIR"
@@ -71,9 +70,8 @@ run check-versions node scripts/check-versions.js
 run npm-test npm test
 
 echo "==== 4. Python 侧校验（benchmark selftest + Hermes 插件） ===="
-run py-venv python3 -m venv "$VENV_DIR"
-run py-pandas bash -c '"$1" -m pip install --disable-pip-version-check --quiet pandas' _ "$VENV_DIR/bin/python"
-run benchmark-selftest "$VENV_DIR/bin/python" benchmarks/agentic/run.py --selftest
+run py-pandas python3 -c 'import pandas; print("pandas=" + pandas.__version__)'
+run benchmark-selftest python3 benchmarks/agentic/run.py --selftest
 
 cat > "$WORK_DIR/smoke_hermes.py" <<'PY'
 import importlib.util
