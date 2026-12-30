@@ -101,9 +101,9 @@ for cls in \
     'com/mogujie/ares/manager/CacheManager.class' \
     'redis/clients/jedis/Jedis.class' \
     'com/mysql/jdbc/Driver.class' \
-    'io/netty/channel/ChannelFactory.class' \
-    'org/apache/log4j/Logger.class' \
-    'org/dom4j/Document.class'; do
+    'org/jboss/netty/channel/ChannelFactory.class' \
+    'org/dom4j/Document.class' \
+    'com/alibaba/druid/pool/DruidDataSource.class'; do
     grep -qx "$cls" "$LOG_DIR/jar-contents.txt" || die "fat jar 缺少类 $cls"
 done
 log "PASS: fat jar 结构完整（$(wc -l <"$LOG_DIR/jar-contents.txt") entries，含 MainServer 与依赖类）"
