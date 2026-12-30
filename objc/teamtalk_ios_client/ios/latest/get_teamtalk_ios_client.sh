@@ -51,7 +51,7 @@ uname -a
 sw_vers 2>/dev/null || true
 xcodebuild -version || true
 xcode-select -p || true
-for p in git xcodebuild xcrun python3 lipo otool plutil nm tar gzip shasum; do
+for p in git xcodebuild xcrun python3 lipo otool plutil nm strings tar gzip shasum; do
     command -v "$p" >/dev/null 2>&1 || die "缺少工具 $p"
 done
 
@@ -299,6 +299,7 @@ run smoke-file file "$EXE"
 run smoke-otool otool -L "$EXE"
 run smoke-plist plutil -p "$APP/Info.plist"
 run smoke-nm nm -gU "$EXE"
+run smoke-strings strings "$EXE"
 
 grep -q 'arm64' "$LOG_DIR/smoke-lipo.log" || die "TeamTalk 缺少 arm64 架构"
 grep -q 'Mach-O' "$LOG_DIR/smoke-file.log" || die "TeamTalk 不是 Mach-O 可执行文件"
@@ -306,8 +307,10 @@ grep -q 'UIKit' "$LOG_DIR/smoke-otool.log" || die "TeamTalk 未链接 UIKit"
 grep -q 'Foundation' "$LOG_DIR/smoke-otool.log" || die "TeamTalk 未链接 Foundation"
 grep -q 'CFBundleExecutable' "$LOG_DIR/smoke-plist.log" || die "Info.plist 缺少 CFBundleExecutable"
 grep -q 'CFBundleIdentifier' "$LOG_DIR/smoke-plist.log" || die "Info.plist 缺少 CFBundleIdentifier"
-grep -q 'DDAppDelegate' "$LOG_DIR/smoke-nm.log" || die "TeamTalk 未包含 DDAppDelegate 类符号"
-log "PASS: Mach-O 架构、UIKit/Foundation 链接、Info.plist 与类符号校验通过"
+# Release 构建会剥离外部符号表，nm 可能看不到 Objective-C 类符号；
+# 改为检查 Mach-O 中 Objective-C 类元数据里的类名字符串。
+grep -q 'DDAppDelegate' "$LOG_DIR/smoke-strings.log" || die "TeamTalk 未包含 DDAppDelegate 类元数据"
+log "PASS: Mach-O 架构、UIKit/Foundation 链接、Info.plist 与类元数据校验通过"
 
 echo "==== 6. 打包产物 ===="
 PKG_NAME="${NAME}-${VERSION}-ios-arm64"
@@ -329,6 +332,8 @@ printf '%s\n' "$COMMIT" >"$PKG_ROOT/COMMIT.txt"
     cat "$LOG_DIR/smoke-otool.log"
     echo "==== Info.plist ===="
     cat "$LOG_DIR/smoke-plist.log"
+    echo "==== strings (DDAppDelegate) ===="
+    grep -m 5 'DDAppDelegate' "$LOG_DIR/smoke-strings.log" || true
     echo "==== app-build tail ===="
     tail -n 80 "$LOG_DIR/app-build.log"
 } >"$ART_DIR/BUILD_SMOKE.log"
@@ -350,7 +355,7 @@ printf '%s\n' "$COMMIT" >"$ART_DIR/COMMIT.txt"
     echo "platform=iphonesimulator"
     echo "deployment_target=12.0"
     echo "artifact=${PKG_NAME}.tar.gz"
-    echo "checks=xcodebuild,pods-static-lib,mach-o-arch,otool-uikit,info-plist,objc-class-symbol"
+    echo "checks=xcodebuild,pods-static-lib,mach-o-arch,otool-uikit,info-plist,objc-class-metadata"
 } >"$ART_DIR/BUILD-INFO.txt"
 
 git archive --format=tar --prefix="TTiOSClient-${SHORT_COMMIT}/" HEAD \
