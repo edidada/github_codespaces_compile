@@ -57,7 +57,7 @@ echo "==== 1. 安装编译依赖与 Python 虚拟环境 ===="
 run apt-update sudo apt-get update -qq
 run apt-install sudo apt-get install -y --no-install-recommends \
     build-essential ca-certificates curl wget git file make cmake ninja-build \
-    ccache autoconf gperf libtool libtool-bin pkg-config \
+    ccache autoconf gperf libtool libtool-bin pkg-config libnuma-dev \
     python3 python3-pip python3-dev python3-venv python3-wheel
 sudo apt-get clean
 
