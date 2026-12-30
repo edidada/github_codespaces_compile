@@ -135,6 +135,32 @@ else:
     print('PSTCollectionView.m already patched or pattern absent')
 PY
 
+# 上游重构目录时从 DDCONSTANT.h 丢失了 SERVER_IP / SERVER_PORT 两个宏，
+# LoginModule.m 引用它们会触发未声明标识符，并在 clang 中连锁产生大量伪块捕获错误；
+# 按 95932c2 的原始定义补回（前缀头会统一导入该头文件）。
+python3 - "$SRC_DIR" <<'PY'
+import os, sys
+root = sys.argv[1]
+p = os.path.join(root, 'TeamTalk/IOSDuoduo/DDCONSTANT.h')
+with open(p, 'r', encoding='utf-8') as f:
+    s = f.read()
+if '#define SERVER_IP' not in s:
+    anchor = '#define IOSDuoduo_CONSTANT_h\n'
+    defines = (
+        '#define SERVER_IP                           @"122.225.68.125"\n'
+        '#define SERVER_PORT                         9008\n'
+    )
+    if anchor in s:
+        s = s.replace(anchor, anchor + '\n' + defines, 1)
+        with open(p, 'w', encoding='utf-8') as f:
+            f.write(s)
+        print('restored SERVER_IP/SERVER_PORT in DDCONSTANT.h')
+    else:
+        raise SystemExit('cannot find IOSDuoduo_CONSTANT_h anchor in DDCONSTANT.h')
+else:
+    print('DDCONSTANT.h already defines SERVER_IP/SERVER_PORT')
+PY
+
 # 检查已提交的 Pods 源码与资源脚本是否齐全
 for f in TeamTalk/TeamTalk.xcodeproj/project.pbxproj TeamTalk/Pods/Pods.xcodeproj/project.pbxproj \
          TeamTalk/Pods/Pods-resources.sh TeamTalk/Pods/Pods.xcconfig TeamTalk/TeamTalk-Info.plist; do
