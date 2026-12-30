@@ -180,6 +180,7 @@ android {
         }
     }
     lint { abortOnError false; checkReleaseBuilds false }
+    useLibrary 'org.apache.http.legacy'
 }
 dependencies {
     api files('libs/android-support-v4.jar', 'libs/okhttp-1.3.0-jar-with-dependencies.jar')
