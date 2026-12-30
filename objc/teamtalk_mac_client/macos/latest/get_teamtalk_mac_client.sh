@@ -155,6 +155,8 @@ run xcodebuild xcodebuild \
     CODE_SIGNING_REQUIRED=NO \
     CODE_SIGN_IDENTITY="" \
     DEVELOPMENT_TEAM="" \
+    COPY_PHASE_STRIP=NO \
+    STRIP_INSTALLED_PRODUCT=NO \
     build
 
 APP="$SYMROOT/Release/TeamTalk.app"
