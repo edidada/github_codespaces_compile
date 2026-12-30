@@ -35,8 +35,10 @@ run() {
   rc=$?
   set -e
   if [ "$rc" -ne 0 ]; then
+    echo "---- ${name} 失败用例（exit=${rc}）----" >&2
+    grep -n -A 25 -E '^not ok ' "$logf" | head -n 120 >&2 || true
     echo "---- ${name} 输出末尾（exit=${rc}）----" >&2
-    tail -n 300 "$logf" >&2 || true
+    tail -n 120 "$logf" >&2 || true
     die "步骤 ${name} 失败（exit=${rc}）"
   fi
   end="$(date -u +%s)"
