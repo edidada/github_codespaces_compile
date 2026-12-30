@@ -129,6 +129,11 @@ int main(void) {
 
     struct rdma_event_channel *ch = rdma_create_event_channel();
     if (!ch) {
+        if (errno == ENODEV || errno == ENOENT) {
+            printf("rdma_create_event_channel: no RDMA device (%s), expected on runner\n",
+                   strerror(errno));
+            return 0;
+        }
         fprintf(stderr, "rdma_create_event_channel failed: %s\n", strerror(errno));
         return 2;
     }
@@ -142,8 +147,12 @@ run smoke-compile gcc -O2 -Wall -Wextra \
     -L"$LIBDIR" -Wl,-rpath,"$LIBDIR" -libverbs -lrdmacm \
     -o "$SMOKE_DIR/rdma_smoke"
 export LD_LIBRARY_PATH="$LIBDIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+if [ -d "$LIBDIR/libibverbs" ]; then
+    export LD_LIBRARY_PATH="$LIBDIR/libibverbs:$LD_LIBRARY_PATH"
+fi
 run smoke-run "$SMOKE_DIR/rdma_smoke"
-grep -q 'rdma_create_event_channel: ok' "$LOG_DIR/smoke-run.log" || die "rdma 冒烟输出不符合预期"
+grep -Eq 'rdma_create_event_channel: (ok|no RDMA device)' "$LOG_DIR/smoke-run.log" \
+    || die "rdma 冒烟输出不符合预期"
 
 echo "==== 6. 打包产物 ===="
 PKG_NAME="${NAME}-${VERSION}-linux-x64"
