@@ -87,7 +87,12 @@ run yarn-version yarn --version
 run yarn-config yarn config set supportedArchitectures --json '{"os":["linux"],"cpu":["x64"],"libc":["glibc"]}'
 run yarn-install env YARN_ENABLE_HARDENED_MODE=0 yarn install --immutable
 
-echo "==== 3. 构建 Rocket.Chat（apps/meteor build:ci） ===="
+echo "==== 3. 构建 Rocket.Chat（workspace packages + apps/meteor build:ci） ===="
+# 与上游 .github/workflows/ci.yml 一致：先执行根目录 yarn build 生成各 workspace 包产物
+# （如 packages/fuselage/dist/fuselage.production.js），再构建 apps/meteor。
+run build-packages env BABEL_ENV=production NODE_ENV=production NODE_OPTIONS="$NODE_OPTIONS" yarn build
+run install-meteor bash -lc 'command -v meteor >/dev/null 2>&1 || curl -fsSL https://install.meteor.com | sed s/--progress-bar/-sL/g | sh'
+export PATH="$HOME/.meteor:$PATH"
 run build-ci env BABEL_ENV=production NODE_OPTIONS="$NODE_OPTIONS" yarn turbo run build:ci --filter=@rocket.chat/meteor --concurrency=3
 ls -la "$SRC_DIR/apps/meteor/dist" | head -n 30 || true
 ls -la "$SRC_DIR/apps/meteor/dist/server" | head -n 15 || true
