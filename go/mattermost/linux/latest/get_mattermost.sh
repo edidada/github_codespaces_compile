@@ -89,7 +89,7 @@ go version -m "$BIN_DIR/mattermost" > "$LOG_DIR/smoke-goversion.log" 2>&1
 grep -q 'github.com/mattermost/mattermost/server/v8' "$LOG_DIR/smoke-goversion.log" \
     || { cat "$LOG_DIR/smoke-goversion.log" >&2; die "mattermost 二进制的 Go 模块信息异常"; }
 run smoke-version "$BIN_DIR/mattermost" version
-grep -qi 'mattermost' "$LOG_DIR/smoke-version.log" || { cat "$LOG_DIR/smoke-version.log" >&2; die "mattermost version 输出异常"; }
+grep -q "Version: ${VER}" "$LOG_DIR/smoke-version.log" || { cat "$LOG_DIR/smoke-version.log" >&2; die "mattermost version 输出异常"; }
 run smoke-help "$BIN_DIR/mmctl" --help
 grep -qi 'usage' "$LOG_DIR/smoke-help.log" || { cat "$LOG_DIR/smoke-help.log" >&2; die "mmctl --help 输出异常"; }
 WEB_DIST="$SRC_DIR/webapp/channels/dist"
