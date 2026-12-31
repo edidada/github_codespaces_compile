@@ -162,6 +162,7 @@ for pattern in checks:
     assert matches, pattern
 print("MINDIE_LLM_SMOKE_OK")
 PY
+export MINDIE_LLM_BENCHMARK_FILEPATH="$WORK_DIR/benchmark.jsonl"
 run smoke-run "$VENV_DIR/bin/python" "$WORK_DIR/smoke.py"
 grep -q '^MINDIE_LLM_VERSION=' "$LOG_DIR/smoke-run.log" || die "MindIE-LLM 版本输出异常"
 grep -q 'MINDIE_LLM_SMOKE_OK' "$LOG_DIR/smoke-run.log" || die "MindIE-LLM 导入冒烟失败"
