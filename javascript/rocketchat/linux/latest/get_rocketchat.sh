@@ -70,7 +70,14 @@ log "version=${VER} commit=${COMMIT}"
 YARN_RELEASE="$SRC_DIR/.yarn/releases/yarn-4.18.1.cjs"
 [ -s "$YARN_RELEASE" ] || YARN_RELEASE="$(find "$SRC_DIR/.yarn/releases" -maxdepth 1 -type f -name 'yarn-*.cjs' | head -n 1 || true)"
 [ -n "${YARN_RELEASE:-}" ] && [ -s "$YARN_RELEASE" ] || die "未找到仓库内 yarn release cjs"
-yarn() { node "$YARN_RELEASE" "$@"; }
+BIN_DIR="$WORK_DIR/bin"
+mkdir -p "$BIN_DIR"
+cat > "$BIN_DIR/yarn" <<EOF
+#!/usr/bin/env bash
+exec node "$YARN_RELEASE" "\$@"
+EOF
+chmod +x "$BIN_DIR/yarn"
+export PATH="$BIN_DIR:$PATH"
 export npm_config_nodedir
 npm_config_nodedir="$(node -p "require('node:path').resolve(process.execPath, '../..')")"
 export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=8192}"
@@ -81,7 +88,7 @@ run yarn-config yarn config set supportedArchitectures --json '{"os":["linux"],"
 run yarn-install env YARN_ENABLE_HARDENED_MODE=0 yarn install --immutable
 
 echo "==== 3. 构建 Rocket.Chat（apps/meteor build:ci） ===="
-run build-ci env BABEL_ENV=production NODE_OPTIONS="$NODE_OPTIONS" node "$YARN_RELEASE" turbo run build:ci --filter=@rocket.chat/meteor --concurrency=3
+run build-ci env BABEL_ENV=production NODE_OPTIONS="$NODE_OPTIONS" yarn turbo run build:ci --filter=@rocket.chat/meteor --concurrency=3
 ls -la "$SRC_DIR/apps/meteor/dist" | head -n 30 || true
 ls -la "$SRC_DIR/apps/meteor/dist/server" | head -n 15 || true
 
