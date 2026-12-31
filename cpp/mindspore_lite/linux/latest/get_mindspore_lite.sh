@@ -135,6 +135,95 @@ assert old_url in text and old_sha in text, "securec.cmake 内容与预期不符
 path.write_text(text.replace(old_url, new_url).replace(old_sha, new_sha), encoding="utf-8")
 print("patched securec.cmake to GitHub mirror")
 PY
+
+# converter 仅需 ONNX/TensorFlow/Caffe 的少量 proto/fbs 文件，上游却从 Gitee
+# 下载三个完整源码归档（TensorFlow 归档很大且 Gitee 常被 reset）。
+# 预先从 GitHub 官方 tag 取这些文件并移除 CMake 中的整包下载与文件复制步骤，
+# 保留后续上游 patch 与 protobuf/flatbuffers 生成逻辑。
+run prepare-converter-protos "$VENV_DIR/bin/python" - "$SRC_DIR" <<'PY'
+import base64
+import json
+import os
+import re
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+root = Path(sys.argv[1])
+proto = root / "third_party" / "proto"
+files = []
+for name in [
+    "attr_value", "function", "graph", "node_def", "op_def", "resource_handle",
+    "tensor", "tensor_shape", "types", "versions", "full_type", "graph_debug_info",
+]:
+    files.append((
+        "tensorflow/tensorflow", "v2.20.0",
+        f"tensorflow/core/framework/{name}.proto",
+        f"tensorflow/{name}.proto",
+    ))
+files += [
+    ("tensorflow/tensorflow", "v2.20.0",
+     "tensorflow/compiler/mlir/lite/schema/schema.fbs",
+     "tensorflow/lite/schema.fbs"),
+    ("onnx/onnx", "v1.19.1", "onnx/onnx.proto", "onnx/onnx.proto"),
+    ("BVLC/caffe", "1.0", "src/caffe/proto/caffe.proto", "caffe/caffe.proto"),
+]
+
+def fetch(repo, ref, relpath, out):
+    raw = f"https://raw.githubusercontent.com/{repo}/{ref}/{relpath}"
+    last_err = None
+    for attempt in range(1, 4):
+        try:
+            req = urllib.request.Request(raw, headers={"User-Agent": "compiler-script"})
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                data = resp.read()
+            if not data:
+                raise RuntimeError("empty response")
+            out.write_bytes(data)
+            return
+        except Exception as exc:  # noqa: BLE001
+            last_err = exc
+            print(f"raw fetch attempt {attempt} failed for {repo}@{ref}:{relpath}: {exc}")
+            time.sleep(5)
+    token = os.environ.get("GH_TOKEN")
+    if token:
+        api = f"https://api.github.com/repos/{repo}/contents/{relpath}?ref={ref}"
+        req = urllib.request.Request(api, headers={
+            "Authorization": "Bearer " + token,
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "compiler-script",
+        })
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            payload = json.load(resp)
+        data = base64.b64decode(payload["content"])
+        if len(data) != payload["size"] or not data:
+            raise RuntimeError("API content size mismatch")
+        out.write_bytes(data)
+        return
+    raise RuntimeError(f"failed to fetch {repo}@{ref}:{relpath}: {last_err}")
+
+for repo, ref, relpath, dest in files:
+    out = proto / dest
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fetch(repo, ref, relpath, out)
+    print(f"fetched {repo}@{ref}:{relpath} -> {dest} ({out.stat().st_size} bytes)")
+
+cmake = root / "mindspore-lite" / "tools" / "converter" / "CMakeLists.txt"
+text = cmake.read_text(encoding="utf-8")
+text, n_dl = re.subn(
+    r"__download_pkg\((?:onnx|tensorflow|caffe)\s+https://[^\n]+\n[^\n]+\)\n",
+    "", text,
+)
+text, n_cp = re.subn(
+    r"file\(COPY \$\{(?:onnx|tensorflow|caffe)_SOURCE_DIR\}.*?\)\n",
+    "", text, flags=re.S,
+)
+assert n_dl == 3, f"unexpected __download_pkg count: {n_dl}"
+assert n_cp == 15, f"unexpected file(COPY) count: {n_cp}"
+cmake.write_text(text, encoding="utf-8")
+print(f"patched converter CMakeLists.txt: removed {n_dl} downloads, {n_cp} copies")
+PY
 export MSLITE_ENABLE_CLOUD_INFERENCE=on
 export MSLITE_ENABLE_SKIP_SUBMODULE_UPDATE=on
 export MSLITE_ENABLE_GITEE_MIRROR=off
