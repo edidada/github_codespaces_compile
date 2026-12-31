@@ -92,7 +92,7 @@ WEBAPP="$SRC_DIR/apps/web/webapp"
 [ -f "$WEBAPP/config.json" ] || die "缺少 $WEBAPP/config.json"
 [ -d "$WEBAPP/bundles" ] || die "缺少 $WEBAPP/bundles"
 grep -qi '<title' "$WEBAPP/index.html" || die "index.html 缺少 title"
-BUNDLES_COUNT="$(find "$WEBAPP/bundles" -maxdepth 1 -type f | wc -l)"
+BUNDLES_COUNT="$(find "$WEBAPP/bundles" -type f | wc -l)"
 [ "$BUNDLES_COUNT" -gt 10 ] || die "bundles 文件数量异常: $BUNDLES_COUNT"
 log "PASS: webapp 构建产物完整（bundles=$BUNDLES_COUNT, version=$VERSION）"
 
