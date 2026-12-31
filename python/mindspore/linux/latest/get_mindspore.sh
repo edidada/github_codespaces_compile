@@ -83,8 +83,36 @@ run clone git -c core.autocrlf=false clone --depth=1 --single-branch \
     --branch "$TAG" "$REPO_URL" "$SRC_DIR"
 cd "$SRC_DIR"
 # metadef 是 GE/图编译所需的子模块（proto 源文件），必须初始化；
-# 其余 tests 子模块不参与 CPU 构建。
-run submodule git submodule update --init --depth 1 metadef
+# 其余 tests 子模块不参与 CPU 构建。Gitee 偶发返回 HTTP 400，做多次重试，
+# 并在 submodule update 失败时按 gitlink SHA 直接浅抓取。
+META_SHA="$(git ls-tree HEAD metadef | awk '{print $3}')"
+fetch_metadef() {
+    local attempt
+    for attempt in 1 2 3 4 5; do
+        echo "submodule update attempt ${attempt}"
+        rm -rf "$SRC_DIR/metadef" "$SRC_DIR/.git/modules/metadef"
+        if GIT_TERMINAL_PROMPT=0 git -C "$SRC_DIR" -c http.version=HTTP/1.1 \
+            submodule update --init --depth 1 metadef; then
+            return 0
+        fi
+        sleep $((attempt * 10))
+    done
+    echo "submodule update failed, fallback to direct shallow fetch ${META_SHA}"
+    for attempt in 1 2 3 4 5; do
+        rm -rf "$SRC_DIR/metadef"
+        mkdir -p "$SRC_DIR/metadef"
+        git -C "$SRC_DIR/metadef" init -q
+        if GIT_TERMINAL_PROMPT=0 timeout 180 git -C "$SRC_DIR/metadef" \
+            -c http.version=HTTP/1.1 fetch --depth 1 \
+            https://gitee.com/ascend/metadef.git "$META_SHA" \
+            && git -C "$SRC_DIR/metadef" checkout -q FETCH_HEAD; then
+            return 0
+        fi
+        sleep $((attempt * 10))
+    done
+    return 1
+}
+run submodule fetch_metadef
 COMMIT="$(git rev-parse HEAD)"
 SHORT_COMMIT="$(git rev-parse --short HEAD)"
 VERSION="${TAG#v}"
