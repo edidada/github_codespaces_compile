@@ -112,12 +112,89 @@ else:
 PY
 
 echo "==== 3. 编译 MindSpore CPU 版本（Release, wheel） ===="
-# 关闭可选组件以控制体积/耗时：-z off 禁用 minddata/mindrecord，
-# -K off 禁用 AKG，-B off 禁用 debugger（避免构建 gRPC），-P off/-D off 禁用 dump。
-run build bash build.sh -e cpu -j"$(nproc)" -z off -K off -B off -P off -D off
+# 上游 build.sh 的 -z off 在函数内取位置参数有 bug，minddata 始终开启
+# （mindspore Python 包导入即依赖 _c_dataengine，必须保留）。这里在 CMake
+# 选项中强制关闭 gRPC（dataset cache 服务）：CPU 推理构建不需要它，也避免
+# 随 wheel 分发 gRPC/upb 动态库导致运行时缺库。
+run patch-options "$VENV_DIR/bin/python" - "$SRC_DIR" <<'PY'
+import os, sys
+p = os.path.join(sys.argv[1], 'cmake', 'options.cmake')
+with open(p, encoding='utf-8') as f:
+    s = f.read()
+anchor = 'if(ENABLE_MINDDATA AND NOT CMAKE_SYSTEM_NAME MATCHES "Windows")\n    set(MS_BUILD_GRPC ON)\nendif()\n'
+assert anchor in s, 'options.cmake: MS_BUILD_GRPC 锚点未找到'
+if '\nset(MS_BUILD_GRPC OFF)' not in s:
+    s = s.replace(anchor, anchor + '\n# 关闭 gRPC dataset cache，避免 wheel 运行时依赖 gRPC/upb 动态库\nset(MS_BUILD_GRPC OFF)\n')
+    with open(p, 'w', encoding='utf-8') as f:
+        f.write(s)
+    print('patched options.cmake: MS_BUILD_GRPC OFF')
+else:
+    print('options.cmake already patched')
+PY
+# 关闭可选组件以控制体积/耗时：-K off 禁用 AKG，-B off 禁用 debugger，
+# -P off/-D off 禁用 dump。
+run build bash build.sh -e cpu -j"$(nproc)" -K off -B off -P off -D off
 WHL="$(find "$SRC_DIR/output" -maxdepth 1 -type f -name 'mindspore-*.whl' | head -n 1)"
 [ -n "$WHL" ] && [ -s "$WHL" ] || die "未生成 mindspore wheel: $SRC_DIR/output"
 log "PASS: 生成 wheel $(basename "$WHL") ($(ls -lh "$WHL" | awk '{print $5}'))"
+
+# 兜底：校验 wheel 是否完整包含构建产物中的共享库（mindspore/*.so* 与
+# mindspore/lib/*），缺失时从 build.sh 回填到源码包的目录补进 wheel 并重写 RECORD。
+run repair-wheel "$VENV_DIR/bin/python" - "$WHL" "$SRC_DIR/mindspore/python/mindspore" <<'PY'
+import base64, hashlib, os, sys, zipfile
+
+whl, src = sys.argv[1], sys.argv[2]
+expected = []
+libdir = os.path.join(src, 'lib')
+if os.path.isdir(libdir):
+    for name in sorted(os.listdir(libdir)):
+        p = os.path.join(libdir, name)
+        if os.path.isfile(p):
+            expected.append(('mindspore/lib/' + name, p))
+if os.path.isdir(src):
+    for name in sorted(os.listdir(src)):
+        if name.endswith('.so') or '.so.' in name:
+            p = os.path.join(src, name)
+            if os.path.isfile(p):
+                expected.append(('mindspore/' + name, p))
+
+with zipfile.ZipFile(whl, 'r') as z:
+    existing = set(z.namelist())
+missing = [(arc, p) for arc, p in expected if arc not in existing]
+print(f"WHEEL expected={len(expected)} missing={len(missing)}")
+for arc, _ in missing[:30]:
+    print('  missing:', arc)
+if missing:
+    tmp = whl + '.tmp'
+    record_arc = None
+    with zipfile.ZipFile(whl, 'r') as zin:
+        for n in existing:
+            if n.endswith('.dist-info/RECORD'):
+                record_arc = n
+                break
+        with zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as zout:
+            entries = []
+            for item in zin.infolist():
+                if item.filename == record_arc:
+                    continue
+                data = zin.read(item.filename)
+                zout.writestr(item, data)
+                entries.append((item.filename, data))
+            for arc, p in missing:
+                with open(p, 'rb') as f:
+                    data = f.read()
+                zout.write(p, arc)
+                entries.append((arc, data))
+            if record_arc:
+                lines = []
+                for arc, data in entries:
+                    digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b'=').decode()
+                    lines.append(f"{arc},sha256={digest},{len(data)}\n")
+                lines.append(f"{record_arc},,\n")
+                zout.writestr(record_arc, ''.join(lines))
+    os.replace(tmp, whl)
+    print(f"WHEEL repaired: added {len(missing)} files")
+PY
 
 echo "==== 4. 冒烟：安装 wheel 并导入 / 张量计算 ===="
 run smoke-install "$VENV_DIR/bin/python" -m pip install --no-deps --force-reinstall "$WHL"
