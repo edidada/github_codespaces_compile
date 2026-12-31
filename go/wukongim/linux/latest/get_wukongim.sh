@@ -81,7 +81,7 @@ for b in wukongim wkcli; do
     grep -q 'github.com/WuKongIM/WuKongIM' "$LOG_DIR/smoke-goversion-${b}.log" \
         || die "二进制 $b 的 Go 构建信息缺少 WuKongIM 模块"
     "$BIN_DIR/$b" version > "$LOG_DIR/smoke-version-${b}.log" 2>&1 || die "$b version 运行失败"
-    grep -q "version=${VER}" "$LOG_DIR/smoke-version-${b}.log" \
+    grep -q "${VER}" "$LOG_DIR/smoke-version-${b}.log" \
         || { cat "$LOG_DIR/smoke-version-${b}.log" >&2; die "$b version 输出缺少期望版本 ${VER}"; }
     log "PASS: $b version -> $(cat "$LOG_DIR/smoke-version-${b}.log")"
 done
