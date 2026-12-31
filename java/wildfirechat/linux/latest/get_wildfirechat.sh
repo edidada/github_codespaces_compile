@@ -92,8 +92,8 @@ STAGE_JAR="$(find "$WORK_DIR/deb-root" -type f -name 'moquette-broker-*.jar' | h
 jar tf "$STAGE_JAR" > "$LOG_DIR/smoke-jar.log"
 grep -q 'cn/wildfirechat' "$LOG_DIR/smoke-jar.log" \
     || { tail -n 60 "$LOG_DIR/smoke-jar.log" >&2; die "broker jar 缺少 cn/wildfirechat 类"; }
-run smoke-bundle-tar tar -tzf "$BUNDLE"
-tar -tzf "$BUNDLE" | grep -q 'moquette-broker' || die "发行 tar.gz 中缺少 broker jar"
+tar -tzf "$BUNDLE" > "$LOG_DIR/smoke-bundle-list.log"
+grep -q 'moquette-broker' "$LOG_DIR/smoke-bundle-list.log" || die "发行 tar.gz 中缺少 broker jar"
 log "PASS: WildfireChat im-server 冒烟校验通过"
 
 echo "==== 5. 打包产物 ===="
