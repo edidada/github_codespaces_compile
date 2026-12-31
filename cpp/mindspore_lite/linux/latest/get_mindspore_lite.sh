@@ -227,6 +227,10 @@ PY
 export MSLITE_ENABLE_CLOUD_INFERENCE=on
 export MSLITE_ENABLE_SKIP_SUBMODULE_UPDATE=on
 export MSLITE_ENABLE_GITEE_MIRROR=off
+# Runner 预装了 JAVA_HOME（JDK 11），上游 build_lite.sh 检测到 JAVA_HOME 非空会额外
+# 构建 Java JNI/JAR（Gradle wrapper 6.6.1 与 runner 的 Gradle/JDK 组合不兼容，且与
+# Python wheel / C++ 运行时无关）；置空 JAVA_HOME 跳过 Java 构建。
+export JAVA_HOME=""
 run build bash build.sh -I x86_64 -j"$(nproc)"
 OUT_DIR="$SRC_DIR/output"
 ls -lh "$OUT_DIR" | sed 's/^/  /'
