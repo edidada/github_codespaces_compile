@@ -93,7 +93,7 @@ grep -q "Version: ${VER}" "$LOG_DIR/smoke-version.log" || { cat "$LOG_DIR/smoke-
 run smoke-help "$BIN_DIR/mmctl" --help
 grep -qi 'usage' "$LOG_DIR/smoke-help.log" || { cat "$LOG_DIR/smoke-help.log" >&2; die "mmctl --help 输出异常"; }
 WEB_DIST="$SRC_DIR/webapp/channels/dist"
-[ -f "$WEB_DIST/index.html" ] || die "缺少 Web 客户端 index.html"
+[ -f "$WEB_DIST/root.html" ] || die "缺少 Web 客户端 root.html"
 [ -d "$WEB_DIST/files" ] || die "缺少 Web 客户端 files 目录"
 WEB_FILES="$(find "$WEB_DIST" -type f | wc -l)"
 [ "$WEB_FILES" -gt 50 ] || die "Web 客户端文件数量异常: $WEB_FILES"
