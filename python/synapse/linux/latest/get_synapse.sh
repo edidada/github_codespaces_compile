@@ -86,7 +86,8 @@ echo "==== 3. 冒烟校验（独立 venv 安装并导入） ===="
 VENV_SMOKE="$WORK_DIR/smoke-venv"
 run smoke-venv python3 -m venv "$VENV_SMOKE"
 run smoke-install "$VENV_SMOKE/bin/pip" install --no-cache-dir "$WHL"
-run smoke-import "$VENV_SMOKE/bin/python" -c 'import synapse; import synapse.synapse_rust; print("synapse", synapse.__version__)'
+cd "$WORK_DIR"
+run smoke-import "$VENV_SMOKE/bin/python" -c 'import synapse; import synapse.synapse_rust; from synapse.synapse_rust import events; print("synapse", synapse.__version__)'
 run smoke-entry "$VENV_SMOKE/bin/synapse_homeserver" --help
 grep -qi 'synapse' "$LOG_DIR/smoke-entry.log" || { tail -n 60 "$LOG_DIR/smoke-entry.log" >&2; die "synapse_homeserver --help 输出异常"; }
 log "PASS: wheel 安装与入口命令冒烟通过"
