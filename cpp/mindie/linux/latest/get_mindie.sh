@@ -149,8 +149,10 @@ assert gv.ProcessStartArgName.LOCAL_RANK == "local_rank"
 
 checks = [
     "lib/libfoundation.so",
-    "lib/mindie_llm_utils.so",
-    "lib/config_manager.so",
+    "lib/libconfig_manager.so",
+    "lib/libmindie_engine.so",
+    "lib/libmindie_executor.so",
+    "lib/libmindie_block_manager.so",
     "lib/libboundscheck.so",
     "lib/grpc/*.so*",
     "connector/common/model_execute_data_pb2.py",
@@ -178,7 +180,7 @@ cp "$WHL" "$PKG_ROOT/"
 cp "$SRC_DIR/LICENSE" "$PKG_ROOT/LICENSE" 2>/dev/null || true
 cp "$WORK_DIR/smoke.py" "$PKG_ROOT/smoke.py"
 run wheel-list "$VENV_DIR/bin/python" -m zipfile -l "$WHL"
-grep -E 'mindie_llm/(lib/libfoundation\.so|lib/mindie_llm_utils\.so|lib/grpc/)' "$LOG_DIR/wheel-list.log" \
+grep -E 'mindie_llm/(lib/libfoundation\.so|lib/libconfig_manager\.so|lib/libmindie_engine\.so|lib/libmindie_executor\.so|lib/libmindie_block_manager\.so|lib/grpc/)' "$LOG_DIR/wheel-list.log" \
     >/dev/null || die "wheel 清单缺少核心动态库"
 printf '%s\n' "$VERSION" >"$PKG_ROOT/VERSION.txt"
 printf '%s\n' "$COMMIT" >"$PKG_ROOT/COMMIT.txt"
