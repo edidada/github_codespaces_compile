@@ -67,7 +67,8 @@ run pip-upgrade "$VENV_DIR/bin/python" -m pip install --upgrade pip
 # 其余轻量运行期依赖提前装好，供最终 wheel 导入冒烟。
 run pip-install "$VENV_DIR/bin/python" -m pip install --no-cache-dir \
     'setuptools<70' 'wheel<0.45' 'numpy>=1.25,<2.0' 'pyyaml' 'packaging' \
-    'protobuf' 'asttokens' 'dill' 'astunparse' 'psutil'
+    'protobuf' 'asttokens' 'dill' 'astunparse' 'psutil' \
+    'pillow' 'scipy' 'safetensors'
 export VIRTUAL_ENV="$VENV_DIR"
 export PATH="$VENV_DIR/bin:$PATH"
 run pip-freeze "$VENV_DIR/bin/python" -m pip freeze
