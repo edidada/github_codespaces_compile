@@ -139,6 +139,37 @@ else:
     print('pocketfft URL already patched or pattern absent')
 PY
 
+# 上游 v2.11.0 的 gRPC 共享库安装后不带 RPATH，导致 wheel 内
+# libmindspore_grpc.so.48 加载同目录的 libupb_wire_lib.so.48 失败
+# （ImportError）。上游 master 已补 -DCMAKE_INSTALL_RPATH=$ORIGIN，
+# 这里在构建前按同样方式打补丁。
+run patch-grpc-rpath python3 - "$SRC_DIR" <<'PY'
+import os, sys
+p = os.path.join(sys.argv[1], 'cmake/external_libs/grpc.cmake')
+with open(p, encoding='utf-8') as f:
+    s = f.read()
+if '_CMAKE_ARGS_GRPC_RPATH' not in s:
+    old = 'if(ENABLE_GITEE)\n    set(REQ_URL'
+    new = ('if(CMAKE_SYSTEM_NAME STREQUAL "Linux")\n'
+           '    set(_CMAKE_ARGS_GRPC_RPATH "-DCMAKE_INSTALL_RPATH=\\$ORIGIN")\n'
+           'endif()\n\n'
+           'if(ENABLE_GITEE)\n    set(REQ_URL')
+    if old not in s:
+        raise SystemExit('grpc.cmake ENABLE_GITEE anchor not found')
+    s = s.replace(old, new, 1)
+    old2 = '        -Dutf8_range_DIR:PATH=${_FINDPACKAGE_UTF8_RANGE_CONFIG_DIR}\n        )'
+    new2 = ('        -Dutf8_range_DIR:PATH=${_FINDPACKAGE_UTF8_RANGE_CONFIG_DIR}\n'
+            '        ${_CMAKE_ARGS_GRPC_RPATH}\n        )')
+    if old2 not in s:
+        raise SystemExit('grpc.cmake utf8_range anchor not found')
+    s = s.replace(old2, new2, 1)
+    with open(p, 'w', encoding='utf-8') as f:
+        f.write(s)
+    print('patched grpc install rpath $ORIGIN')
+else:
+    print('grpc install rpath already patched')
+PY
+
 echo "==== 3. 编译 MindSpore CPU 版本（Release, wheel） ===="
 # 上游 build.sh 的 -z off 在函数内取位置参数有 bug，minddata 始终开启
 # （mindspore Python 包导入即依赖 _c_dataengine，必须保留）；minddata 在 Linux
@@ -196,7 +227,7 @@ grpc_map = {
     'libutf8_range_lib.so.48': 'libutf8_range_lib.so.48.0.0',
 }
 index = {}
-for base in (staged, os.path.join(build, '.mslib')):
+for base in (staged, os.path.join(build, 'mindspore', '.mslib'), build):
     if os.path.isdir(base):
         for root, _dirs, files in os.walk(base):
             for name in files:
@@ -252,6 +283,7 @@ if missing:
     os.replace(tmp, whl)
     print(f"WHEEL repaired: added {len(missing)} files")
 PY
+tail -n 80 "$LOG_DIR/repair-wheel.log"
 
 echo "==== 4. 冒烟：安装 wheel 并导入 / 张量计算 ===="
 run smoke-install "$VENV_DIR/bin/python" -m pip install --no-deps --force-reinstall "$WHL"
