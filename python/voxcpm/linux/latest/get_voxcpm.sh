@@ -99,7 +99,7 @@ PY
 echo "==== 3. 安装并冒烟测试 ===="
 run run-venv python3 -m venv "$RUN_VENV_DIR"
 run pip-base "$RUN_VENV_DIR/bin/python" -m pip install --quiet --upgrade pip
-run pip-torch "$RUN_VENV_DIR/bin/python" -m pip install --quiet --index-url https://download.pytorch.org/whl/cpu torch torchaudio
+run pip-torch "$RUN_VENV_DIR/bin/python" -m pip install --quiet --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0" "torchaudio==2.6.0"
 run pip-wheel "$RUN_VENV_DIR/bin/python" -m pip install --quiet --no-deps "$WHEEL"
 run pip-deps "$RUN_VENV_DIR/bin/python" -m pip install --quiet numpy huggingface_hub einops pydantic tqdm transformers safetensors librosa
 "$RUN_VENV_DIR/bin/python" -m pip freeze > "$LOG_DIR/pip_freeze.txt" 2>&1 || true
