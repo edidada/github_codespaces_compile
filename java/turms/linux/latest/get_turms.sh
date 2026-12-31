@@ -65,7 +65,9 @@ VER="$(sed -n 's:.*<revision>\(.*\)</revision>.*:\1:p' pom.xml | head -n 1 | tr 
 log "version=${VER} commit=${COMMIT}"
 
 echo "==== 2. Maven 构建（JDK 25） ===="
-run mvn-build mvn -B -Dmaven.test.skip=true -Dspotless.check.skip=true package
+run mvn-build mvn -B -Dmaven.test.skip=true -Dspotless.check.skip=true \
+    -pl turms-gateway,turms-service,turms-plugins/turms-plugin-antispam,turms-plugins/turms-plugin-livekit,turms-plugins/turms-plugin-minio,turms-plugins/turms-plugin-push,turms-plugins/turms-plugin-rasa \
+    -am package
 ls -la "$SRC_DIR/turms-gateway/target" || true
 ls -la "$SRC_DIR/turms-service/target" || true
 
