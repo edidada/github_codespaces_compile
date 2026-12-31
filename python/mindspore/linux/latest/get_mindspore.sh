@@ -116,11 +116,10 @@ echo "==== 3. 编译 MindSpore CPU 版本（Release, wheel） ===="
 # （mindspore Python 包导入即依赖 _c_dataengine，必须保留）；minddata 在 Linux
 # 上会打开 MS_BUILD_GRPC，本次保持上游默认行为（关闭 gRPC 会破坏其它目标的
 # link 依赖）。构建后统一校验并补齐 wheel 中的动态库（含 gRPC/upb）。
-# 关闭可选组件以控制体积/耗时：-K off 禁用 AKG，-P off 禁用 profile，
-# -D off 禁用 dump IR。注意不要加 -B off：上游 v2.11 关闭 ENABLE_DEBUGGER 时
-# e2e_dump.h 的 Debugger 前向声明落在全局命名空间，与 debugger_utils.h 中的
-# mindspore::Debugger 冲突导致 e2e_dump.cc 编译失败；保持默认 debugger 开启。
-run build bash build.sh -e cpu -j"$(nproc)" -K off -P off -D off
+# 使用上游默认编译选项（仅 -e cpu）：v2.11 下 -B off 会在 e2e_dump.cc 触发
+# Debugger 签名不匹配，-D off 会在 opt.cc 触发 DumpIR_ unused-function(-Werror)，
+# -K off/-P off 也与上游默认不一致；保持 defaults 最稳，完整 CPU 构建约 4.5h。
+run build bash build.sh -e cpu -j"$(nproc)"
 WHL="$(find "$SRC_DIR/output" -maxdepth 1 -type f -name 'mindspore-*.whl' | head -n 1)"
 [ -n "$WHL" ] && [ -s "$WHL" ] || die "未生成 mindspore wheel: $SRC_DIR/output"
 log "PASS: 生成 wheel $(basename "$WHL") ($(ls -lh "$WHL" | awk '{print $5}'))"
