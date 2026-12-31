@@ -65,14 +65,14 @@ run apt-update sudo apt-get update -qq
 run apt-install sudo apt-get install -y --no-install-recommends \
     build-essential ca-certificates curl wget git file make cmake ninja-build \
     pkg-config autoconf automake libtool unzip zip patch bzip2 xz-utils \
-    libssl-dev \
+    libssl-dev python3-yaml \
     python3 python3-pip python3-dev python3-venv python3-wheel
 sudo apt-get clean
 
 run venv-create python3 -m venv "$VENV_DIR"
 run pip-upgrade "$VENV_DIR/bin/python" -m pip install --upgrade pip
 run pip-install "$VENV_DIR/bin/python" -m pip install --no-cache-dir \
-    'setuptools>=68' 'wheel' 'numpy'
+    'setuptools>=68' 'wheel' 'numpy' 'PyYAML'
 export VIRTUAL_ENV="$VENV_DIR"
 export PATH="$VENV_DIR/bin:$PATH"
 run pip-freeze "$VENV_DIR/bin/python" -m pip freeze
@@ -118,6 +118,23 @@ done
 log "PASS: mindspore 子模块已就绪（commit=${MINDSPORE_COMMIT}）"
 
 echo "==== 4. 构建 MindSpore Lite 云侧推理（x86_64） ===="
+# securec.cmake 固定从 Gitee 下载 libboundscheck v1.1.16（偶发 400/验证页），
+# 改为同内容 GitHub 官方镜像归档（zip 元数据不同，需同步更新 SHA256）。
+run securec-mirror "$VENV_DIR/bin/python" - "$SRC_DIR" <<'PY'
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+path = root / "cmake" / "external_libs" / "securec.cmake"
+text = path.read_text(encoding="utf-8")
+old_url = "https://gitee.com/openeuler/libboundscheck/repository/archive/v1.1.16.zip"
+old_sha = "5119bda1ee96440c1a45e23f0cb8b079cc6697e052c4a78f27d0869f84ba312b"
+new_url = "https://github.com/openeuler-mirror/libboundscheck/archive/refs/tags/v1.1.16.zip"
+new_sha = "c7d56c4c23518f9156c03d7c736d27b4487f7b03655bc7e46f82f217a3a18c9d"
+assert old_url in text and old_sha in text, "securec.cmake 内容与预期不符"
+path.write_text(text.replace(old_url, new_url).replace(old_sha, new_sha), encoding="utf-8")
+print("patched securec.cmake to GitHub mirror")
+PY
 export MSLITE_ENABLE_CLOUD_INFERENCE=on
 export MSLITE_ENABLE_SKIP_SUBMODULE_UPDATE=on
 export MSLITE_ENABLE_GITEE_MIRROR=off
