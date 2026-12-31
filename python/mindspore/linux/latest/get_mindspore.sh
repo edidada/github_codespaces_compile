@@ -130,6 +130,34 @@ if '\nset(MS_BUILD_GRPC OFF)' not in s:
     print('patched options.cmake: MS_BUILD_GRPC OFF')
 else:
     print('options.cmake already patched')
+
+pkg = os.path.join(sys.argv[1], 'cmake', 'package.cmake')
+with open(pkg, encoding='utf-8') as f:
+    t = f.read()
+old = '''    if(CMAKE_SYSTEM_NAME MATCHES "Linux")
+        install(
+            TARGETS dataset-cache dataset-cache-server
+            OPTIONAL
+            DESTINATION ${INSTALL_BIN_DIR}
+            COMPONENT mindspore
+        )
+    endif()'''
+new = '''    if(CMAKE_SYSTEM_NAME MATCHES "Linux" AND TARGET dataset-cache AND TARGET dataset-cache-server)
+        install(
+            TARGETS dataset-cache dataset-cache-server
+            DESTINATION ${INSTALL_BIN_DIR}
+            COMPONENT mindspore
+        )
+    endif()'''
+if old in t:
+    t = t.replace(old, new)
+    with open(pkg, 'w', encoding='utf-8') as f:
+        f.write(t)
+    print('patched package.cmake: guard dataset-cache install with TARGET check')
+elif new in t:
+    print('package.cmake already patched')
+else:
+    raise AssertionError('package.cmake: dataset-cache install 锚点未找到')
 PY
 # 关闭可选组件以控制体积/耗时：-K off 禁用 AKG，-B off 禁用 debugger，
 # -P off/-D off 禁用 dump。
