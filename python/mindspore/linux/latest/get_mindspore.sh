@@ -113,52 +113,9 @@ PY
 
 echo "==== 3. 编译 MindSpore CPU 版本（Release, wheel） ===="
 # 上游 build.sh 的 -z off 在函数内取位置参数有 bug，minddata 始终开启
-# （mindspore Python 包导入即依赖 _c_dataengine，必须保留）。这里在 CMake
-# 选项中强制关闭 gRPC（dataset cache 服务）：CPU 推理构建不需要它，也避免
-# 随 wheel 分发 gRPC/upb 动态库导致运行时缺库。
-run patch-options "$VENV_DIR/bin/python" - "$SRC_DIR" <<'PY'
-import os, sys
-p = os.path.join(sys.argv[1], 'cmake', 'options.cmake')
-with open(p, encoding='utf-8') as f:
-    s = f.read()
-anchor = 'if(ENABLE_MINDDATA AND NOT CMAKE_SYSTEM_NAME MATCHES "Windows")\n    set(MS_BUILD_GRPC ON)\nendif()\n'
-assert anchor in s, 'options.cmake: MS_BUILD_GRPC 锚点未找到'
-if '\nset(MS_BUILD_GRPC OFF)' not in s:
-    s = s.replace(anchor, anchor + '\n# 关闭 gRPC dataset cache，避免 wheel 运行时依赖 gRPC/upb 动态库\nset(MS_BUILD_GRPC OFF)\n')
-    with open(p, 'w', encoding='utf-8') as f:
-        f.write(s)
-    print('patched options.cmake: MS_BUILD_GRPC OFF')
-else:
-    print('options.cmake already patched')
-
-pkg = os.path.join(sys.argv[1], 'cmake', 'package.cmake')
-with open(pkg, encoding='utf-8') as f:
-    t = f.read()
-old = '''    if(CMAKE_SYSTEM_NAME MATCHES "Linux")
-        install(
-            TARGETS dataset-cache dataset-cache-server
-            OPTIONAL
-            DESTINATION ${INSTALL_BIN_DIR}
-            COMPONENT mindspore
-        )
-    endif()'''
-new = '''    if(CMAKE_SYSTEM_NAME MATCHES "Linux" AND TARGET dataset-cache AND TARGET dataset-cache-server)
-        install(
-            TARGETS dataset-cache dataset-cache-server
-            DESTINATION ${INSTALL_BIN_DIR}
-            COMPONENT mindspore
-        )
-    endif()'''
-if old in t:
-    t = t.replace(old, new)
-    with open(pkg, 'w', encoding='utf-8') as f:
-        f.write(t)
-    print('patched package.cmake: guard dataset-cache install with TARGET check')
-elif new in t:
-    print('package.cmake already patched')
-else:
-    raise AssertionError('package.cmake: dataset-cache install 锚点未找到')
-PY
+# （mindspore Python 包导入即依赖 _c_dataengine，必须保留）；minddata 在 Linux
+# 上会打开 MS_BUILD_GRPC，本次保持上游默认行为（关闭 gRPC 会破坏其它目标的
+# link 依赖）。构建后统一校验并补齐 wheel 中的动态库（含 gRPC/upb）。
 # 关闭可选组件以控制体积/耗时：-K off 禁用 AKG，-B off 禁用 debugger，
 # -P off/-D off 禁用 dump。
 run build bash build.sh -e cpu -j"$(nproc)" -K off -B off -P off -D off
@@ -167,28 +124,71 @@ WHL="$(find "$SRC_DIR/output" -maxdepth 1 -type f -name 'mindspore-*.whl' | head
 log "PASS: 生成 wheel $(basename "$WHL") ($(ls -lh "$WHL" | awk '{print $5}'))"
 
 # 兜底：校验 wheel 是否完整包含构建产物中的共享库（mindspore/*.so* 与
-# mindspore/lib/*），缺失时从 build.sh 回填到源码包的目录补进 wheel 并重写 RECORD。
-run repair-wheel "$VENV_DIR/bin/python" - "$WHL" "$SRC_DIR/mindspore/python/mindspore" <<'PY'
+# mindspore/lib/*），缺失时从 CPack 暂存目录 / 第三方库缓存补进 wheel 并重写 RECORD。
+run repair-wheel "$VENV_DIR/bin/python" - "$WHL" "$SRC_DIR/build/package/mindspore" "$SRC_DIR/build" <<'PY'
 import base64, hashlib, os, sys, zipfile
 
-whl, src = sys.argv[1], sys.argv[2]
-expected = []
-libdir = os.path.join(src, 'lib')
-if os.path.isdir(libdir):
-    for name in sorted(os.listdir(libdir)):
-        p = os.path.join(libdir, name)
-        if os.path.isfile(p):
-            expected.append(('mindspore/lib/' + name, p))
-if os.path.isdir(src):
-    for name in sorted(os.listdir(src)):
-        if name.endswith('.so') or '.so.' in name:
-            p = os.path.join(src, name)
-            if os.path.isfile(p):
-                expected.append(('mindspore/' + name, p))
+whl, staged, build = sys.argv[1], sys.argv[2], sys.argv[3]
+expected = {}
+
+
+def add(arc, path):
+    if os.path.isfile(path):
+        expected.setdefault(arc, path)
+
+
+# 1) 暂存目录（CPack staging root = mindspore 包目录）中的全部共享库
+if os.path.isdir(staged):
+    for root, _dirs, files in os.walk(staged):
+        for name in files:
+            if name.endswith('.so') or '.so.' in name:
+                p = os.path.join(root, name)
+                rel = os.path.relpath(p, staged).replace(os.sep, '/')
+                add('mindspore/' + rel, p)
+print(f"STAGED so_files={len(expected)}")
+
+# 2) gRPC/upb 共享库：package.cmake 期望安装名 -> 构建缓存中的实际文件名
+grpc_map = {
+    'libmindspore_grpc++.so.1.73': 'libmindspore_grpc++.so.1.73.0',
+    'libmindspore_grpc.so.48': 'libmindspore_grpc.so.48.0.0',
+    'libmindspore_gpr.so.48': 'libmindspore_gpr.so.48.0.0',
+    'libmindspore_upb_base_lib.so.48': 'libmindspore_upb_base_lib.so.48.0.0',
+    'libmindspore_address_sorting.so.48': 'libmindspore_address_sorting.so.48.0.0',
+    'libupb_json_lib.so.48': 'libupb_json_lib.so.48.0.0',
+    'libupb_textformat_lib.so.48': 'libupb_textformat_lib.so.48.0.0',
+    'libupb_mini_descriptor_lib.so.48': 'libupb_mini_descriptor_lib.so.48.0.0',
+    'libupb_wire_lib.so.48': 'libupb_wire_lib.so.48.0.0',
+    'libupb_message_lib.so.48': 'libupb_message_lib.so.48.0.0',
+    'libupb_mem_lib.so.48': 'libupb_mem_lib.so.48.0.0',
+    'libupb_lex_lib.so.48': 'libupb_lex_lib.so.48.0.0',
+    'libupb_hash_lib.so.48': 'libupb_hash_lib.so.48.0.0',
+    'libupb_mini_table_lib.so.48': 'libupb_mini_table_lib.so.48.0.0',
+    'libupb_reflection_lib.so.48': 'libupb_reflection_lib.so.48.0.0',
+    'libutf8_range_lib.so.48': 'libutf8_range_lib.so.48.0.0',
+}
+index = {}
+for base in (staged, os.path.join(build, '.mslib')):
+    if os.path.isdir(base):
+        for root, _dirs, files in os.walk(base):
+            for name in files:
+                index.setdefault(name, os.path.join(root, name))
+for arc_name, src_name in grpc_map.items():
+    arc = 'mindspore/lib/' + arc_name
+    if arc in expected:
+        continue
+    for cand in (src_name, arc_name):
+        p = index.get(cand)
+        if p:
+            add(arc, p)
+            break
+    else:
+        print('WARN missing grpc lib in build tree:', arc_name)
+missing_grpc = sorted(a for a in ('mindspore/lib/' + n for n in grpc_map) if a not in expected)
+print(f"GRPC libs found={len(grpc_map) - len(missing_grpc)}/{len(grpc_map)} missing={missing_grpc}")
 
 with zipfile.ZipFile(whl, 'r') as z:
     existing = set(z.namelist())
-missing = [(arc, p) for arc, p in expected if arc not in existing]
+missing = [(arc, p) for arc, p in sorted(expected.items()) if arc not in existing]
 print(f"WHEEL expected={len(expected)} missing={len(missing)}")
 for arc, _ in missing[:30]:
     print('  missing:', arc)
@@ -211,7 +211,7 @@ if missing:
             for arc, p in missing:
                 with open(p, 'rb') as f:
                     data = f.read()
-                zout.write(p, arc)
+                zout.writestr(arc, data)
                 entries.append((arc, data))
             if record_arc:
                 lines = []
