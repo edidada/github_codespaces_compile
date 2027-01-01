@@ -10,8 +10,8 @@
 #   --disable-tests --disable-iokit --disable-doc --disable-manpages --disable-lutf --disable-mpitests
 #   --disable-crypto     只编用户态不需要内核 llcrypt/fscrypt；同时规避 v2.17.0 在
 #                        --disable-modules 下 LC_CONFIG_CRYPTO 仍检查 is_encrypted 的配置问题
-#   --disable-strict-errors  上游 x86_64 默认加 -Wall -Werror，GCC 13 下 lnetctl.c 中
-#                        仅在 HAVE_KFILND 内使用的 errmsg/valstr 会触发 unused-variable 错误
+# 编译阶段覆盖 CFLAGS 去掉上游 x86_64 默认的 -Werror：GCC 13 下 lnetctl.c 中仅在
+# HAVE_KFILND 内使用的 errmsg/valstr 会触发 unused-variable 警告并被当成错误。
 # 产物包含：lustre 客户端库 liblustreapi/liblustreapi_util、LNet 配置库 liblnetconfig、
 #   lfs / lctl / lnetctl / lst / routerstat / mount.lustre / l_getidentity / llverfs /
 #   lustre_rsync / llsom_sync / l_foreign_symlink 等用户态工具与头文件、pkg-config 文件。
@@ -117,7 +117,6 @@ if ! CPPFLAGS="-I$SRC_DIR/lnet/include/uapi -I$SRC_DIR/lustre/include/uapi ${CPP
         --disable-lutf \
         --disable-mpitests \
         --disable-crypto \
-        --disable-strict-errors \
         >"$LOG_DIR/configure.log" 2>&1; then
     tail -n 120 "$LOG_DIR/configure.log" || true
     lustre_die "configure 失败"
@@ -129,7 +128,7 @@ echo "PASS: configure 完成"
 
 echo "==== 5. 编译 ===="
 JOBS="$(nproc 2>/dev/null || echo 2)"
-if ! make -j"$JOBS" >"$LOG_DIR/make.log" 2>&1; then
+if ! make -j"$JOBS" CFLAGS="-g -O2 -Wall" >"$LOG_DIR/make.log" 2>&1; then
     echo "---- make.log 末尾 150 行 ----"
     tail -n 150 "$LOG_DIR/make.log" || true
     lustre_die "make 失败"
@@ -189,7 +188,7 @@ cp -a "$STAGE_DIR"/. "$PKG_ROOT"/
     echo "tag=${TAG}"
     echo "commit=${GIT_COMMIT}"
     echo "scope=userland-client (modules/server/tests disabled)"
-    echo "build_options=--disable-modules --disable-server --disable-tests --disable-iokit --disable-doc --disable-manpages --disable-lutf --disable-mpitests --disable-crypto --disable-strict-errors"
+    echo "build_options=--disable-modules --disable-server --disable-tests --disable-iokit --disable-doc --disable-manpages --disable-lutf --disable-mpitests --disable-crypto (make CFLAGS='-g -O2 -Wall')"
     echo "components=lfs,lctl,lnetctl,lst,routerstat,mount.lustre,l_getidentity,llverfs,lustre_rsync,liblustreapi,liblnetconfig"
     echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 } >"$PKG_ROOT/BUILD_INFO.txt"
