@@ -8,6 +8,8 @@
 #                        configure 里 enable_modules=no 会强制 enable_server=no
 #   --disable-server     不编服务端（mkfs.lustre/tunefs.lustre 依赖服务端，故不在产物内）
 #   --disable-tests --disable-iokit --disable-doc --disable-manpages --disable-lutf --disable-mpitests
+#   --disable-crypto     只编用户态不需要内核 llcrypt/fscrypt；同时规避 v2.17.0 在
+#                        --disable-modules 下 LC_CONFIG_CRYPTO 仍检查 is_encrypted 的配置问题
 # 产物包含：lustre 客户端库 liblustreapi/liblustreapi_util、LNet 配置库 liblnetconfig、
 #   lfs / lctl / lnetctl / lst / routerstat / mount.lustre / l_getidentity / llverfs /
 #   lustre_rsync / llsom_sync / l_foreign_symlink 等用户态工具与头文件、pkg-config 文件。
@@ -71,6 +73,24 @@ GIT_COMMIT="$(git rev-parse HEAD)"
 TAG="$(git describe --tags --exact-match HEAD 2>/dev/null || echo "$LUSTRE_REF")"
 log "lustre $TAG commit=$GIT_COMMIT"
 
+# v2.17.0 的 LC_CONFIG_CRYPTO 在 enable_modules=no 时仍会走内核编译测试结果宏
+# （LB2_MSG_LINUX_TEST_RESULT），而 LB_KABI_CHECKS 已被跳过，导致 configure 报
+# "No matching source for the is_encrypted test"。配合 --disable-crypto 让该分支
+# 在 enable_crypto=no 时直接关闭 crypto，不进入 in-kernel fscrypt 检查。
+python3 - "$SRC_DIR/config/lustre-core.m4" <<'PY'
+import pathlib
+import sys
+
+p = pathlib.Path(sys.argv[1])
+s = p.read_text()
+old = 'AS_IF([test "x$enable_crypto" = xin-kernel -o "x$enable_modules" = xno -a "x$enable_dist" = xno], ['
+new = 'AS_IF([test "x$enable_crypto" = xin-kernel -o "x$enable_crypto" = xyes -a "x$enable_modules" = xno -a "x$enable_dist" = xno], ['
+if old not in s:
+    raise SystemExit(f"未找到 LC_CONFIG_CRYPTO 条件: {p}")
+p.write_text(s.replace(old, new, 1))
+print("patched", p)
+PY
+
 echo "==== 3. autogen.sh ===="
 if ! bash ./autogen.sh >"$LOG_DIR/autogen.log" 2>&1; then
     tail -n 80 "$LOG_DIR/autogen.log" || true
@@ -89,6 +109,7 @@ if ! ./configure --prefix=/usr \
         --disable-manpages \
         --disable-lutf \
         --disable-mpitests \
+        --disable-crypto \
         >"$LOG_DIR/configure.log" 2>&1; then
     tail -n 120 "$LOG_DIR/configure.log" || true
     lustre_die "configure 失败"
@@ -160,7 +181,7 @@ cp -a "$STAGE_DIR"/. "$PKG_ROOT"/
     echo "tag=${TAG}"
     echo "commit=${GIT_COMMIT}"
     echo "scope=userland-client (modules/server/tests disabled)"
-    echo "build_options=--disable-modules --disable-server --disable-tests --disable-iokit --disable-doc --disable-manpages --disable-lutf --disable-mpitests"
+    echo "build_options=--disable-modules --disable-server --disable-tests --disable-iokit --disable-doc --disable-manpages --disable-lutf --disable-mpitests --disable-crypto"
     echo "components=lfs,lctl,lnetctl,lst,routerstat,mount.lustre,l_getidentity,llverfs,lustre_rsync,liblustreapi,liblnetconfig"
     echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 } >"$PKG_ROOT/BUILD_INFO.txt"
