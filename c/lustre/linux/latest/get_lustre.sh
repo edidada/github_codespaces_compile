@@ -10,6 +10,8 @@
 #   --disable-tests --disable-iokit --disable-doc --disable-manpages --disable-lutf --disable-mpitests
 #   --disable-crypto     只编用户态不需要内核 llcrypt/fscrypt；同时规避 v2.17.0 在
 #                        --disable-modules 下 LC_CONFIG_CRYPTO 仍检查 is_encrypted 的配置问题
+#   --disable-strict-errors  上游 x86_64 默认加 -Wall -Werror，GCC 13 下 lnetctl.c 中
+#                        仅在 HAVE_KFILND 内使用的 errmsg/valstr 会触发 unused-variable 错误
 # 产物包含：lustre 客户端库 liblustreapi/liblustreapi_util、LNet 配置库 liblnetconfig、
 #   lfs / lctl / lnetctl / lst / routerstat / mount.lustre / l_getidentity / llverfs /
 #   lustre_rsync / llsom_sync / l_foreign_symlink 等用户态工具与头文件、pkg-config 文件。
@@ -115,6 +117,7 @@ if ! CPPFLAGS="-I$SRC_DIR/lnet/include/uapi -I$SRC_DIR/lustre/include/uapi ${CPP
         --disable-lutf \
         --disable-mpitests \
         --disable-crypto \
+        --disable-strict-errors \
         >"$LOG_DIR/configure.log" 2>&1; then
     tail -n 120 "$LOG_DIR/configure.log" || true
     lustre_die "configure 失败"
@@ -186,7 +189,7 @@ cp -a "$STAGE_DIR"/. "$PKG_ROOT"/
     echo "tag=${TAG}"
     echo "commit=${GIT_COMMIT}"
     echo "scope=userland-client (modules/server/tests disabled)"
-    echo "build_options=--disable-modules --disable-server --disable-tests --disable-iokit --disable-doc --disable-manpages --disable-lutf --disable-mpitests --disable-crypto"
+    echo "build_options=--disable-modules --disable-server --disable-tests --disable-iokit --disable-doc --disable-manpages --disable-lutf --disable-mpitests --disable-crypto --disable-strict-errors"
     echo "components=lfs,lctl,lnetctl,lst,routerstat,mount.lustre,l_getidentity,llverfs,lustre_rsync,liblustreapi,liblnetconfig"
     echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 } >"$PKG_ROOT/BUILD_INFO.txt"
