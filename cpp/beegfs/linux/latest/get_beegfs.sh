@@ -43,7 +43,7 @@ uname -a
 if [ -r /etc/os-release ]; then
     sed -n 's/^PRETTY_NAME=//p' /etc/os-release | sed -n '1p' | tr -d '"'
 fi
-echo "bash: $BASH_VERSION  gcc: $(gcc --version | head -1)  cmake: $(cmake --version | head -1)  nproc: $(nproc)"
+echo "bash: $BASH_VERSION  gcc: $(gcc --version | sed -n '1p')  cmake: $(cmake --version | sed -n '1p')  nproc: $(nproc)"
 df -h / | tail -1
 
 echo "==== 1. 安装依赖 ===="
