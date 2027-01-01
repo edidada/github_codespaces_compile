@@ -14,7 +14,7 @@
 #   versionCode = git rev-list --count HEAD，versionName = api_version_major + ".6.0" + ".r<count>.<short sha>"
 #     → 必须完整克隆源码（不能 --depth=1），否则 git 提交计数不对
 #   api/ 是子模块（RikkaApps/Shizuku-API），.gitmodules 写的是 SSH 地址 git@github.com:...，
-#     无 SSH key 时需用 url.insteadOf 改写为 HTTPS 再 submodule update
+#     无 SSH key 时需把 .gitmodules 改成 HTTPS 再 submodule sync/update
 #   release 签名通过 signing.gradle 读取 signing.properties；该文件不存在时回退到 Android debug keystore，
 #     因此本脚本产出的是「release 变体（R8 混淆） + debug 证书签名」，可安装，但不是上游官方发布证书签名
 #   上游 CI 还会往 gradle.properties 追加 android.sdk.channel=3（允许 AGP 拉取新通道 SDK/NDK）、
@@ -107,8 +107,9 @@ if ! git clone --quiet --branch "$SHIZUKU_REF" "$SHIZUKU_GIT_URL" "$SRC_DIR" \
     sk_die "git clone 失败：$SHIZUKU_GIT_URL @ $SHIZUKU_REF"
 fi
 cd "$SRC_DIR"
-# .gitmodules 里是 git@github.com:，公开仓库直接改写成 HTTPS
-git config url."https://github.com/".insteadOf "git@github.com:"
+# .gitmodules 里是 git@github.com:，无 SSH key，直接改写成 HTTPS 再同步子模块
+sed -i 's#git@github.com:#https://github.com/#g' .gitmodules
+git submodule sync --recursive >/dev/null 2>&1 || true
 if ! git submodule update --init --recursive >"$LOG_DIR/submodule.log" 2>&1; then
     tail -n 40 "$LOG_DIR/submodule.log" || true
     sk_die "子模块（api -> RikkaApps/Shizuku-API）拉取失败"
