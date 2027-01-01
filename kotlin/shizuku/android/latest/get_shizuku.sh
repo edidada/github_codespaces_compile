@@ -265,8 +265,13 @@ check_apk() {
     pkg="$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" "$log" | sed -n '1p')"
     vname="$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" "$log" | sed -n '1p')"
     vcode="$(sed -n "s/.*versionCode='\([^']*\)'.*/\1/p" "$log" | sed -n '1p')"
-    mins="$(sed -n "s/^sdkVersion:'\([^']*\)'.*/\1/p" "$log" | sed -n '1p')"
-    tgts="$(sed -n "s/^targetSdkVersion:'\([^']*\)'.*/\1/p" "$log" | sed -n '1p')"
+    mins="$(sed -n "s/^\(minSdkVersion\|sdkVersion\):'\([^']*\)'.*/\2/p" "$log" | sed -n '1p')"
+    tgts="$(sed -n "s/.*targetSdkVersion:'\([^']*\)'.*/\1/p" "$log" | sed -n '1p')"
+    if [ -z "$mins" ] || [ -z "$tgts" ]; then
+        echo "---- badging 中 sdk 相关行 ----"
+        grep -i 'sdk' "$log" | head -n 20 || true
+        sk_die "[$variant] 解析不到 minSdk/targetSdk（mins='${mins}' tgts='${tgts}'）"
+    fi
     [ "$pkg" = "$APP_ID" ] || sk_die "[$variant] 包名 '$pkg' 不是 $APP_ID"
     [ "$vname" = "$VERSION_NAME" ] || sk_die "[$variant] versionName '$vname' 不是期望的 $VERSION_NAME"
     [ "$vcode" = "$VERSION_CODE" ] || sk_die "[$variant] versionCode '$vcode' 不是期望的 $VERSION_CODE"
