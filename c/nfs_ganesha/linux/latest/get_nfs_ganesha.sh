@@ -123,10 +123,10 @@ cmake -S "$SRC_DIR/src" -B "$BUILD_DIR" \
     tail -n 80 "$LOG_DIR/cmake-configure.log"
     gh_die "cmake configure 失败"
 }
-grep -E '^USE_FSAL_(VFS|MEM|NULL|PROXY_V3|PROXY_V4|LUSTRE|CEPH|GPFS|XFS|GLUSTER|RGW|KVSFS|LIZARDFS|SAUNAFS):BOOL=|^USE_(GSS|DBUS|NFSIDMAP|CAPS|SELINUX|MONITORING):BOOL=|^ALLOCATOR:STRING=' \
+grep -E '^(USE_FSAL_(VFS|MEM|NULL|PROXY_V3|PROXY_V4|LUSTRE|CEPH|GPFS|XFS|GLUSTER|RGW|KVSFS|LIZARDFS|SAUNAFS)|USE_(GSS|DBUS|NFSIDMAP|CAPS|SELINUX|MONITORING)|ALLOCATOR):(BOOL|STRING)=' \
     "$BUILD_DIR/CMakeCache.txt" | sort | tee "$LOG_DIR/options.txt" || true
 for opt in USE_FSAL_VFS USE_FSAL_MEM USE_FSAL_NULL USE_FSAL_PROXY_V3 USE_GSS USE_DBUS USE_NFSIDMAP USE_CAPS; do
-    grep -q "^${opt}:BOOL=ON$" "$BUILD_DIR/CMakeCache.txt" || gh_die "CMake 选项 ${opt} 未生效（期望 ON）"
+    grep -Eq "^${opt}:(BOOL|STRING)=ON$" "$BUILD_DIR/CMakeCache.txt" || gh_die "CMake 选项 ${opt} 未生效（期望 ON）"
 done
 echo "PASS: CMake configure 通过"
 
