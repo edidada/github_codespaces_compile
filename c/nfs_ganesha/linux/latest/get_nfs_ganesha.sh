@@ -42,7 +42,7 @@ uname -a
 if [ -r /etc/os-release ]; then
     sed -n 's/^PRETTY_NAME=//p' /etc/os-release | sed -n '1p' | tr -d '"'
 fi
-echo "bash: $BASH_VERSION  gcc: $(gcc --version | head -1)  cmake: $(cmake --version | head -1)  nproc: $(nproc)"
+echo "bash: $BASH_VERSION  gcc: $(gcc --version | sed -n '1p')  cmake: $(cmake --version | sed -n '1p')  nproc: $(nproc)"
 df -h / | tail -1
 
 echo "==== 1. 安装依赖（Ubuntu 24.04）===="
@@ -57,7 +57,7 @@ sudo apt-get install -y -qq \
 for p in cmake make gcc g++ pkg-config git; do
     command -v "$p" >/dev/null 2>&1 || gh_die "缺少构建工具 $p"
 done
-cmake --version | head -1
+cmake --version | sed -n '1p'
 
 echo "==== 2. 取源码与子模块 ===="
 rm -rf "$WORK_DIR"
@@ -74,7 +74,7 @@ if ! git submodule update --init --recursive >"$LOG_DIR/submodule.log" 2>&1; the
     gh_die "git submodule update 失败"
 fi
 git submodule status | tee "$LOG_DIR/submodule-status.txt"
-if git submodule status | grep -q '^-'; then
+if grep -q '^-' "$LOG_DIR/submodule-status.txt"; then
     gh_die "存在未初始化的子模块"
 fi
 GIT_COMMIT="$(git rev-parse HEAD)"
@@ -144,8 +144,9 @@ DESTDIR="$STAGE_DIR" cmake --install "$BUILD_DIR" >"$LOG_DIR/cmake-install.log" 
     tail -n 60 "$LOG_DIR/cmake-install.log"
     gh_die "cmake install 失败"
 }
-find "$STAGE_DIR" -maxdepth 4 -type f | sed "s#^$STAGE_DIR##" | sort | tee "$LOG_DIR/stage-files.txt" | head -n 60
-GANESHA_BIN="$(find "$STAGE_DIR" -type f -name 'ganesha.nfsd' | head -n 1)"
+find "$STAGE_DIR" -maxdepth 4 -type f | sed "s#^$STAGE_DIR##" | sort >"$LOG_DIR/stage-files.txt"
+sed -n '1,60p' "$LOG_DIR/stage-files.txt"
+GANESHA_BIN="$(find "$STAGE_DIR" -type f -name 'ganesha.nfsd' -print -quit)"
 [ -n "$GANESHA_BIN" ] && [ -x "$GANESHA_BIN" ] || gh_die "stage 里没有 ganesha.nfsd"
 LD_DIRS="$(find "$STAGE_DIR" -type f \( -name '*.so' -o -name '*.so.*' \) -printf '%h\n' | sort -u | paste -sd: -)"
 FSAL_COUNT="$(find "$STAGE_DIR" -type f -name 'libfsal*.so' | wc -l | tr -d ' ')"
@@ -153,9 +154,9 @@ FSAL_COUNT="$(find "$STAGE_DIR" -type f -name 'libfsal*.so' | wc -l | tr -d ' ')
 find "$STAGE_DIR" -type f -name 'libfsal*.so' | sort | sed 's/^/  FSAL: /'
 GEN_OUT="$(LD_LIBRARY_PATH="$LD_DIRS" "$GANESHA_BIN" -v 2>&1 || true)"
 echo "$GEN_OUT" | sed 's/^/  /'
-echo "$GEN_OUT" | grep -q '16\.0' || gh_die "ganesha.nfsd -v 未打印 V16.0"
-if ldd "$GANESHA_BIN" 2>&1 | grep -q 'not found'; then
-    ldd "$GANESHA_BIN" || true
+grep -q '16\.0' <<<"$GEN_OUT" || gh_die "ganesha.nfsd -v 未打印 V16.0"
+if LD_LIBRARY_PATH="$LD_DIRS" ldd "$GANESHA_BIN" 2>&1 | grep 'not found' >/dev/null; then
+    LD_LIBRARY_PATH="$LD_DIRS" ldd "$GANESHA_BIN" || true
     gh_die "ganesha.nfsd 存在未解析动态库"
 fi
 echo "PASS: ganesha.nfsd 可执行，版本 V16.0，FSAL=${FSAL_COUNT}"
@@ -178,6 +179,6 @@ cp -a "$STAGE_DIR"/. "$PKG_ROOT"/
 TARBALL="$ART_DIR/${PKG_NAME}.tar.gz"
 tar -C "$WORK_DIR/pkg" -czf "$TARBALL" "$PKG_NAME"
 (cd "$ART_DIR" && sha256sum "${PKG_NAME}.tar.gz" >"${PKG_NAME}.tar.gz.sha256")
-tar -tzf "$TARBALL" | head -n 40 | sed 's/^/  /'
+tar -tzf "$TARBALL" | sed -n '1,40p' | sed 's/^/  /'
 ls -lh "$ART_DIR"
 echo "PASS: 产物 ${TARBALL} ($(du -h "$TARBALL" | cut -f1))"
