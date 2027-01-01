@@ -98,6 +98,25 @@ VERSION="$(python3 -c "import json; print(json.load(open('package.json'))['versi
 log "version=${VERSION} commit=${SHORT_COMMIT}"
 
 echo "==== 3. 构建自包含发行包（含渲染冒烟） ===="
+# 上游 pack.mjs 的 three 精简白名单只保留 core/tsl/webgpu，漏掉 three 0.188 的
+# build/three.nodes.js（three.webgpu.js / three.tsl.js 会导入它），导致渲染冒烟
+# 报 "Could not resolve: ./three.nodes.js"。补入 nodes 以保留该运行时文件。
+PACK_PATCH_FILE="$SRC_DIR/deploy/engine/pack.mjs"
+python3 - "$PACK_PATCH_FILE" <<'PY'
+import sys
+from pathlib import Path
+
+p = Path(sys.argv[1])
+s = p.read_text(encoding="utf-8")
+old = r"three: /^(build\/three\.(core|tsl|webgpu)\.js|examples\/jsm\/(?!libs\/(draco|basis)\/).*)$/,"
+new = r"three: /^(build\/three\.(core|tsl|webgpu|nodes)\.js|examples\/jsm\/(?!libs\/(draco|basis)\/).*)$/,"
+if new not in s:
+    assert old in s, "expected three whitelist not found in pack.mjs"
+    p.write_text(s.replace(old, new, 1), encoding="utf-8")
+print("patched pack.mjs three whitelist to keep build/three.nodes.js")
+PY
+git diff -- deploy/engine/pack.mjs > "$LOG_DIR/pack-patch.diff"
+grep -Fq 'build\/three\.(core|tsl|webgpu|nodes)\.js' "$PACK_PATCH_FILE" || die "pack.mjs three 白名单补丁未生效"
 mkdir -p deploy/out/ffmpeg
 run pack bun deploy/engine/pack.mjs deploy/out/ffmpeg
 ARCHIVE="$SRC_DIR/deploy/out/raea.tar.gz"
@@ -121,6 +140,8 @@ cp "$ARCHIVE" "$ART_DIR/raea-${VERSION}-linux-x86_64.tar.gz"
     cat "$LOG_DIR/smoke-help.log"
     echo "==== raea --version ===="
     cat "$LOG_DIR/smoke-version.log"
+    echo "==== upstream pack.mjs patch (keep three.nodes.js) ===="
+    cat "$LOG_DIR/pack-patch.diff"
     echo "==== pack render smoke (tail) ===="
     tail -n 80 "$LOG_DIR/pack.log"
     echo "==== tarball contents (head) ===="
