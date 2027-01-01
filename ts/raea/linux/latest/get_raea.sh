@@ -47,6 +47,25 @@ run() {
     log "PASS: ${name}（$((end - start))s）"
 }
 
+run_soft() {
+    local name="$1"; shift
+    local logf="$LOG_DIR/${name}.log"
+    local start end rc
+    start="$(date -u +%s)"
+    log "开始 ${name}: $*"
+    set +e
+    "$@" >"$logf" 2>&1
+    rc=$?
+    set -e
+    end="$(date -u +%s)"
+    if [ "$rc" -ne 0 ]; then
+        log "WARN: ${name} 失败（exit=${rc}，$((end - start))s），使用已有索引继续"
+        tail -n 40 "$logf" || true
+    else
+        log "PASS: ${name}（$((end - start))s）"
+    fi
+}
+
 echo "==== 0. 宿主环境 ===="
 uname -a
 sed -n 's/^PRETTY_NAME=//p' /etc/os-release 2>/dev/null | sed -n '1p' | tr -d '"' || true
@@ -60,8 +79,11 @@ for p in git python3 bun tar gzip sha256sum; do
 done
 
 echo "==== 1. 安装系统依赖（与上游 release.yml 对齐） ===="
-run apt-update sudo apt-get update -qq
-run apt-install sudo apt-get install -y -qq --no-install-recommends \
+APT_OPTS=(-o Acquire::ForceIPv4=true -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 \
+    -o Acquire::Retries=3 -o DPkg::Lock::Timeout=300)
+run_soft apt-update sudo timeout --kill-after=30 300 apt-get update -q "${APT_OPTS[@]}"
+run apt-install sudo timeout --kill-after=60 900 apt-get install -y -q --no-install-recommends \
+    "${APT_OPTS[@]}" \
     ffmpeg mesa-vulkan-drivers libasound2t64 libpipewire-0.3-0 bubblewrap socat \
     python3-venv python3-pip libavfilter-dev libavformat-dev libva-dev \
     build-essential pkg-config cmake curl ca-certificates
