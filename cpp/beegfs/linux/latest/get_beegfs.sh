@@ -69,7 +69,7 @@ go_version() {
     go version 2>/dev/null | sed -n 's/.* go\([0-9][0-9.]*\).*/\1/p'
 }
 GO_VER="$(go_version)"
-if [ -z "$GO_VER" ] || [ "$(printf '%s\n%s\n' "$GO_REQUIRED" "$GO_VER" | sort -V | head -n 1)" != "$GO_REQUIRED" ]; then
+if [ -z "$GO_VER" ] || [ "$(printf '%s\n%s\n' "$GO_REQUIRED" "$GO_VER" | sort -V | sed -n '1p')" != "$GO_REQUIRED" ]; then
     log "当前 Go='${GO_VER:-none}'，下载 go${GO_REQUIRED}.linux-amd64.tar.gz"
     mkdir -p "$WORK_DIR/toolchains"
     curl -fsSL "https://go.dev/dl/go${GO_REQUIRED}.linux-amd64.tar.gz" -o "$WORK_DIR/toolchains/go.tgz" \
@@ -132,7 +132,7 @@ DESTDIR="$STAGE_DIR" cmake --install "$CPP_BUILD" >"$LOG_DIR/cpp-install.log" 2>
 for b in beegfs-meta beegfs-storage beegfs-mon beegfs-fsck; do
     [ -x "$STAGE_DIR/opt/beegfs/sbin/$b" ] || bg_die "C++ 阶段缺少 /opt/beegfs/sbin/$b"
 done
-find "$STAGE_DIR" -maxdepth 4 -type f | sed "s#^$STAGE_DIR##" | sort | head -n 80 | sed 's/^/  /'
+find "$STAGE_DIR" -maxdepth 4 -type f | sed "s#^$STAGE_DIR##" | sort | sed -n '1,80p' | sed 's/^/  /'
 
 echo "==== 5. Rust mgmtd 编译 ===="
 cd "$RUST_SRC"
@@ -148,8 +148,8 @@ install -D -m 0644 "$RUST_SRC/mgmtd/assets/beegfs-mgmtd.service" "$STAGE_DIR/usr
 install -D -m 0644 "$RUST_SRC/mgmtd/assets/copyright" "$STAGE_DIR/usr/share/doc/beegfs-mgmtd/copyright"
 install -D -m 0644 "$RUST_SRC/LICENSE.md" "$STAGE_DIR/usr/share/doc/beegfs-mgmtd/LICENSE.md"
 MGM_VERSION_OUT="$(timeout 10 "$STAGE_DIR/opt/beegfs/sbin/beegfs-mgmtd" --version 2>&1 || true)"
-echo "$MGM_VERSION_OUT" | head -n 5 | sed 's/^/  mgmtd: /'
-echo "$MGM_VERSION_OUT" | grep -q '8\.5\.0' || bg_die "beegfs-mgmtd --version 未包含 8.5.0"
+echo "$MGM_VERSION_OUT" | sed -n '1,5p' | sed 's/^/  mgmtd: /'
+grep -q '8\.5\.0' <<<"$MGM_VERSION_OUT" || bg_die "beegfs-mgmtd --version 未包含 8.5.0"
 echo "PASS: beegfs-mgmtd 编译并验活成功"
 
 echo "==== 6. Go CLI 编译 ===="
@@ -211,20 +211,23 @@ install -D -m 0644 "$CPP_SRC/LICENSE.txt" "$STAGE_DIR/usr/share/doc/beegfs/LICEN
 
 echo "==== 7. 用户态二进制验活 ===="
 SBIN="$STAGE_DIR/opt/beegfs/sbin"
-for b in beegfs beegfs-remote beegfs-sync beegfs-watch; do
+for b in beegfs-remote beegfs-sync beegfs-watch; do
     out="$(timeout 10 "$SBIN/$b" --version 2>&1 || true)"
-    echo "$out" | head -n 3 | sed "s/^/  $b: /"
-    echo "$out" | grep -q '8\.5\.0' || bg_die "$b --version 未包含 8.5.0"
+    echo "$out" | sed -n '1,3p' | sed "s/^/  $b: /"
+    grep -q '8\.5\.0' <<<"$out" || bg_die "$b --version 未包含 8.5.0"
 done
+BEEGFS_CLI_OUT="$(timeout 10 "$SBIN/beegfs" version 2>&1 || true)"
+echo "$BEEGFS_CLI_OUT" | sed -n '1,4p' | sed 's/^/  beegfs version: /'
+grep -q '8\.5\.0' <<<"$BEEGFS_CLI_OUT" || bg_die "beegfs version 未包含 8.5.0"
 NSS_OUT="$(printf '{"seq":1,"uids":[0]}\n' | timeout 10 "$STAGE_DIR/opt/beegfs/lib/beegfs-nss-resolver" 2>&1 || true)"
-echo "$NSS_OUT" | head -n 3 | sed 's/^/  nss-resolver: /'
-echo "$NSS_OUT" | grep -q 'beegfs-nss-resolver' || bg_die "beegfs-nss-resolver 未输出 greeting"
+echo "$NSS_OUT" | sed -n '1,3p' | sed 's/^/  nss-resolver: /'
+grep -q 'beegfs-nss-resolver' <<<"$NSS_OUT" || bg_die "beegfs-nss-resolver 未输出 greeting"
 for b in beegfs-meta beegfs-storage beegfs-mon beegfs-fsck; do
     out="$(timeout 8 "$SBIN/$b" --version 2>&1 || true)"
     echo "  --- $b --version"
-    echo "$out" | head -n 4 | sed 's/^/    /'
-    if ! echo "$out" | grep -q '8\.5\.0'; then
-        if strings "$SBIN/$b" | grep -q '8\.5\.0'; then
+    echo "$out" | sed -n '1,4p' | sed 's/^/    /'
+    if ! grep -q '8\.5\.0' <<<"$out"; then
+        if grep -qa '8\.5\.0' "$SBIN/$b"; then
             echo "  INFO: --version 输出无版本，已确认二进制内嵌 8.5.0"
         else
             bg_die "$b 中无法确认版本 8.5.0"
@@ -236,13 +239,13 @@ set +e
 MGM_INIT_OUT="$(timeout 20 "$SBIN/beegfs-mgmtd" --init --db-file="$WORK_DIR/mgmtd-smoke.sqlite" --log-target=stdout 2>&1)"
 MGM_INIT_RC=$?
 set -e
-echo "$MGM_INIT_OUT" | head -n 5 | sed 's/^/  mgmtd-init: /'
+echo "$MGM_INIT_OUT" | sed -n '1,5p' | sed 's/^/  mgmtd-init: /'
 if [ $MGM_INIT_RC -eq 0 ] && [ -s "$WORK_DIR/mgmtd-smoke.sqlite" ]; then
     echo "PASS: beegfs-mgmtd --init 创建数据库成功"
 else
     echo "WARN: beegfs-mgmtd --init 返回 $MGM_INIT_RC（版本与编译已通过）"
 fi
-if ldd "$SBIN/beegfs-meta" 2>&1 | grep -q 'not found'; then
+if ldd "$SBIN/beegfs-meta" 2>&1 | grep 'not found' >/dev/null; then
     ldd "$SBIN/beegfs-meta" || true
     bg_die "beegfs-meta 存在未解析动态库"
 fi
