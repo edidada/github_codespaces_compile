@@ -100,7 +100,12 @@ fi
 echo "PASS: autogen 完成"
 
 echo "==== 4. configure（用户态 only）===="
-if ! ./configure --prefix=/usr \
+# --disable-modules 时上游 LB_CONFIG_MODULES 不会执行 LB_KABI_CHECKS 中的
+# UAPI include 设置（-I$PWD/lnet/include/uapi -I$PWD/lustre/include/uapi），
+# 用户态 libcfs/lustre 编译找不到 linux/lnet/lnet-types.h 与
+# linux/lustre/lustre_ver.h，这里显式补上。
+if ! CPPFLAGS="-I$SRC_DIR/lnet/include/uapi -I$SRC_DIR/lustre/include/uapi ${CPPFLAGS:-}" \
+        ./configure --prefix=/usr \
         --disable-modules \
         --disable-server \
         --disable-tests \
