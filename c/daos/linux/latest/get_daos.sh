@@ -3,8 +3,8 @@
 #
 # 上游：https://github.com/daos-stack/daos  tag v2.8.1
 # 构建方式按上游 utils/docker/Dockerfile.ubuntu（Ubuntu 24.04）：
-#   1) 系统依赖取自 utils/scripts/install-ubuntu.sh（去掉 Java/Maven/Ruby/pandoc/valgrind
-#      等仅用于打包/文档/测试的包；本任务只构建 C/C++ 库 + Go 控制面 + 客户端工具）。
+#   1) 系统依赖取自 utils/scripts/install-ubuntu.sh（去掉 Java/Maven/Ruby/valgrind
+#      等仅用于打包/测试的包；保留 pandoc，因为 pmdk 依赖构建固定 DOC=y 生成 man 手册）。
 #   2) Python venv 安装 requirements-build.txt（scons/ninja/meson/distro/pyelftools/uv/hatchling）。
 #   3) scons --build-deps=only --jobs 4 PREFIX=/opt/daos TARGET_TYPE=release
 #      在本机构建 argobots/pmdk/isal/isal_crypto/spdk/libfabric/mercury/ucx/protobuf-c 等
@@ -54,7 +54,7 @@ sudo apt-get install -y -qq \
     libipmctl-dev libjson-c-dev liblz4-dev libndctl-dev libncurses-dev \
     libnuma-dev libopenmpi-dev libpci-dev libprotobuf-c-dev libpsm2-dev \
     librdmacm-dev libssl-dev libtool-bin libunwind-dev libyaml-dev \
-    locales nasm numactl patchelf pciutils pkg-config python3-dev \
+    locales nasm numactl pandoc patchelf pciutils pkg-config python3-dev \
     python3-venv sudo uuid-dev yasm
 for p in gcc g++ make cmake pkg-config git python3 curl; do
     command -v "$p" >/dev/null 2>&1 || daos_die "缺少构建工具 $p"
