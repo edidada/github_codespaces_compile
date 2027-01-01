@@ -41,7 +41,7 @@ uname -a
 if [ -r /etc/os-release ]; then
     sed -n 's/^PRETTY_NAME=//p' /etc/os-release | sed -n '1p' | tr -d '"'
 fi
-echo "bash: $BASH_VERSION  gcc: $(gcc --version | head -1)  cmake: $(cmake --version | head -1)  nproc: $(nproc)"
+echo "bash: $BASH_VERSION  gcc: $(gcc --version | sed -n '1p')  cmake: $(cmake --version | sed -n '1p')  nproc: $(nproc)"
 df -h / | tail -1
 
 echo "==== 1. 安装依赖（Ubuntu 24.04）===="
@@ -116,7 +116,7 @@ python -m pip install --no-cache-dir --quiet -r "$SRC_DIR/requirements-build.txt
 for t in scons ninja meson; do
     command -v "$t" >/dev/null 2>&1 || daos_die "venv 缺少构建工具 $t"
 done
-scons --version | head -n 3
+scons --version | sed -n '1,3p'
 echo "PASS: Python 构建工具就绪"
 
 echo "==== 5. 构建并安装第三方依赖（--build-deps=only）===="
