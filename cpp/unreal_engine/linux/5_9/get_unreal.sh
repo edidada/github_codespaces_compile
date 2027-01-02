@@ -179,6 +179,7 @@ cat > .gitdepsignore <<'EOF'
 *
 !/Directory.Build.props
 !/Directory.Build.targets
+!/Directory.Packages.props
 !/Engine/Source/Programs/Shared/**
 !/Engine/Source/Programs/UnrealBuildTool/**
 !/Engine/Source/Programs/UnrealBuildAccelerator/**
