@@ -70,6 +70,25 @@ VERSION="$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml',
 [ -n "$VERSION" ] || die "无法从 pyproject.toml 解析 SkyCUA 版本"
 log "version=${VERSION} commit=${SHORT_COMMIT}"
 
+# 上游 pyproject.toml 未声明 readme，twine check --strict 会因缺少
+# long_description/long_description_content_type 失败；仅修补本地构建副本元数据。
+python3 - <<'PY'
+from pathlib import Path
+
+path = Path("pyproject.toml")
+text = path.read_text(encoding="utf-8")
+if "\nreadme =" not in text and "\nreadme=" not in text:
+    if "[project]\n" not in text:
+        raise SystemExit("missing [project] table in pyproject.toml")
+    text = text.replace(
+        "[project]\n",
+        "[project]\nreadme = {file = \"README.md\", content-type = \"text/markdown\"}\n",
+        1,
+    )
+    path.write_text(text, encoding="utf-8")
+    print("patched pyproject.toml: readme metadata for strict twine check")
+PY
+
 echo "==== 2. 构建 wheel 与 sdist ===="
 run build uv build --out-dir "$DIST_DIR"
 WHEEL="$(find "$DIST_DIR" -maxdepth 1 -name 'skycua-*.whl' | head -n 1)"
