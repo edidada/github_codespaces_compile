@@ -121,7 +121,10 @@ run create-venv uv venv "$RUN_VENV_DIR" --python "$(command -v python3)"
 [ -x "$RUN_VENV_DIR/bin/python" ] || die "uv venv 未创建运行环境"
 run install-torch uv pip install --python "$RUN_VENV_DIR/bin/python" \
     --index-url https://download.pytorch.org/whl/cpu "torch==2.8.0" "torchaudio==2.8.0"
-run install-wheel uv pip install --python "$RUN_VENV_DIR/bin/python" "$WHEEL"
+run install-runtime-deps uv pip install --python "$RUN_VENV_DIR/bin/python" \
+    "numba>=0.61" "openai-whisper==20250625" \
+    numpy requests tqdm librosa soundfile soxr pyyaml jieba sentencepiece langid
+run install-wheel uv pip install --python "$RUN_VENV_DIR/bin/python" --no-deps "$WHEEL"
 run pip-check uv pip check --python "$RUN_VENV_DIR/bin/python"
 run freeze bash -c 'uv pip freeze --python "$1" > "$2"' _ "$RUN_VENV_DIR/bin/python" "$LOG_DIR/installed-packages.txt"
 
