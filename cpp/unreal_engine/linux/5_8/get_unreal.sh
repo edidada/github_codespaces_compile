@@ -164,6 +164,8 @@ cat > .git/info/sparse-checkout <<'SPARSE'
 /Engine/Source/Editor/
 /Engine/Source/*.Target.cs
 /Engine/Source/**/*.Build.cs
+/Engine/Source/**/*.build.cs
+/Engine/Source/Runtime/CorePreciseFP/
 /Directory.Build.*
 /Engine/Build/Commit.gitdeps.xml
 SPARSE
