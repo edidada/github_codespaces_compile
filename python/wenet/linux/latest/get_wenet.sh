@@ -76,6 +76,23 @@ PY
 [ -n "$VERSION" ] || die "无法从 setup.cfg 解析 WeNet 版本"
 log "version=${VERSION} commit=${SHORT_COMMIT}"
 
+# 上游 README 为 Markdown 但 setup.cfg 未声明 long_description_content_type，
+# 导致 twine check --strict 将其按 reStructuredText 解析而失败；仅修补本地构建副本元数据。
+python3 - <<'PY'
+from pathlib import Path
+
+path = Path("setup.cfg")
+text = path.read_text(encoding="utf-8")
+if "long_description_content_type" not in text:
+    text = text.replace(
+        "[metadata]\n",
+        "[metadata]\nlong_description_content_type = text/markdown\n",
+        1,
+    )
+    path.write_text(text, encoding="utf-8")
+    print("patched setup.cfg: long_description_content_type=text/markdown")
+PY
+
 echo "==== 2. 构建 wheel 与 sdist ===="
 run build uv build --out-dir "$DIST_DIR"
 WHEEL="$(find "$DIST_DIR" -maxdepth 1 -name 'wenet-*.whl' | head -n 1)"
