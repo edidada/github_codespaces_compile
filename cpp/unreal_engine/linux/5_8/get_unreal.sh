@@ -266,6 +266,29 @@ if old not in text:
 path.write_text(text.replace(old, new), encoding="utf-8")
 PY
     grep -n 'which {0}' "${LINUX_COMMON}"
+
+    # Ubuntu 24.04 的 glibc 2.39 在 _GNU_SOURCE 下把 SIGSTKSZ 定义为
+    # sysconf(_SC_SIGSTKSZ)，无法用在 UE 的 enum 常量表达式里；官方 UE Linux SDK
+    # 使用 glibc 2.28（SIGSTKSZ=8192），这里恢复相同的静态常量值。
+    UNIX_RUNNABLE_THREAD="Engine/Source/Runtime/Core/Public/Unix/UnixPlatformRunnableThread.h"
+    [ -f "${UNIX_RUNNABLE_THREAD}" ] || { echo "FATAL: 缺少 ${UNIX_RUNNABLE_THREAD}" >&2; exit 1; }
+    python3 - "${UNIX_RUNNABLE_THREAD}" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+replacements = [
+    ("CrashHandlerStackSize = SIGSTKSZ + 192 * 1024", "CrashHandlerStackSize = 8192 + 192 * 1024"),
+    ("CrashHandlerStackSizeMin = SIGSTKSZ + 8 * 1024", "CrashHandlerStackSizeMin = 8192 + 8 * 1024"),
+]
+for old, new in replacements:
+    if old not in text:
+        raise SystemExit(f"FATAL: UnixPlatformRunnableThread.h pattern not found: {old}")
+    text = text.replace(old, new)
+path.write_text(text, encoding="utf-8")
+PY
+    grep -n 'CrashHandlerStackSize' "${UNIX_RUNNABLE_THREAD}"
 fi
 
 echo "==== 3. 发布 UnrealBuildTool ===="
