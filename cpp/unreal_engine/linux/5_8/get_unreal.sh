@@ -245,6 +245,27 @@ if [ "${HOST_OS}" != "windows" ]; then
     done
 fi
 
+if [ "${HOST_OS}" = "linux" ]; then
+    # .NET 在 Unix 上按 C++ 规则解析 ProcessStartInfo.Arguments，不识别单引号；
+    # UBT 的 LinuxCommon.Which 用 `-c 'which ...'` 会被拆成参数 `'which`，
+    # /bin/sh 报引号未闭合并返回 null。改成双引号后可正常定位系统工具链。
+    LINUX_COMMON="Engine/Source/Programs/UnrealBuildTool/Platform/Linux/LinuxCommon.cs"
+    [ -f "${LINUX_COMMON}" ] || { echo "FATAL: 缺少 ${LINUX_COMMON}" >&2; exit 1; }
+    python3 - "${LINUX_COMMON}" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+old = r'''System.String.Format("-c 'which {0}'", name)'''
+new = r'''System.String.Format("-c \"which {0}\"", name)'''
+if old not in text:
+    raise SystemExit("FATAL: LinuxCommon.Which pattern not found")
+path.write_text(text.replace(old, new), encoding="utf-8")
+PY
+    grep -n 'which {0}' "${LINUX_COMMON}"
+fi
+
 echo "==== 3. 发布 UnrealBuildTool ===="
 dotnet --version
 dotnet publish "Engine/Source/Programs/UnrealBuildTool/UnrealBuildTool.csproj" \
