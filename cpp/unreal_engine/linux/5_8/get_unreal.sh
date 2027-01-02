@@ -112,9 +112,15 @@ mkdir -p "${WORK_ROOT}" "${ARTIFACT_DIR}"
 rm -rf "${ARTIFACT_DIR:?}"/*
 
 echo "==== 1. 克隆 UnrealEngine ${UE_GIT_BRANCH}（blobless + sparse）===="
-if [ -n "${GH_TOKEN:-}" ] && command -v gh >/dev/null 2>&1; then
-    GH_TOKEN="${GH_TOKEN}" gh repo clone "EpicGames/UnrealEngine" "${SRC_DIR}" -- \
-        --filter=blob:none --depth=1 --single-branch --branch "${UE_GIT_BRANCH}" --no-checkout
+# EpicGames/UnrealEngine 为私有仓库，需要 COMPILER_PAT 具备访问权限；
+# UE_TOKEN 优先，其次回退到 GH_TOKEN。token 只通过 http.extraHeader 传递，不写进 URL。
+CLONE_TOKEN="${UE_TOKEN:-${GH_TOKEN:-}}"
+if [ -n "${CLONE_TOKEN}" ]; then
+    AUTH_B64="$(printf 'x-access-token:%s' "${CLONE_TOKEN}" | base64 | tr -d '\r\n')"
+    GIT_TERMINAL_PROMPT=0 git -c core.autocrlf=false \
+        -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH_B64}" \
+        clone --filter=blob:none --depth=1 --single-branch \
+        --branch "${UE_GIT_BRANCH}" --no-checkout "${UE_REPO_URL}" "${SRC_DIR}"
 else
     GIT_TERMINAL_PROMPT=0 git -c core.autocrlf=false clone \
         --filter=blob:none --depth=1 --single-branch \
@@ -122,6 +128,10 @@ else
 fi
 
 cd "${SRC_DIR}"
+if [ -n "${CLONE_TOKEN:-}" ]; then
+    # promisor lazy fetch（read-tree/稀疏检出）要在本地仓库里继续带认证
+    git config --local http.https://github.com/.extraheader "AUTHORIZATION: basic ${AUTH_B64}"
+fi
 git config core.sparseCheckout true
 git config core.sparseCheckoutCone false
 cat > .git/info/sparse-checkout <<'SPARSE'
