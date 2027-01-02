@@ -141,7 +141,6 @@ cat > .git/info/sparse-checkout <<'SPARSE'
 /Engine/Build/Mac/
 /Engine/Build/Windows/
 /Engine/Config/
-/Engine/Platforms/
 /Engine/Source/Programs/UnrealBuildTool/
 /Engine/Source/Programs/Shared/
 /Engine/Source/Programs/BlankProgram/
@@ -165,7 +164,6 @@ cat > .git/info/sparse-checkout <<'SPARSE'
 /Engine/Source/Editor/
 /Engine/Source/*.Target.cs
 /Engine/Source/**/*.Build.cs
-/Engine/Plugins/**/*.uplugin
 /Directory.Build.*
 /Engine/Build/Commit.gitdeps.xml
 SPARSE
@@ -262,6 +260,23 @@ echo "==== 4. 构建 BlankProgram（${UE_PLATFORM} Development）===="
 UBT_ARGS=(BlankProgram "${UE_PLATFORM}" Development -NoUBA)
 if [ "${HOST_OS}" = "linux" ]; then
     export UE_LINUX_USE_LIBCXX=0
+    # UBT 会按 Engine/Config/Linux/Linux_SDK.json 校验 Linux SDK 版本；
+    # 这里构造一个只含版本标记与系统 clang 链接的虚拟 SDK 根目录，
+    # 再配合 -ForceUseSystemCompiler 让工具链实际使用系统 clang-20。
+    LINUX_SDK_VERSION="$(sed -n 's/.*"MainVersion"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' Engine/Config/Linux/Linux_SDK.json | head -n 1)"
+    [ -n "${LINUX_SDK_VERSION}" ] || { echo "FATAL: 无法读取 Linux_SDK.json MainVersion" >&2; exit 1; }
+    LINUX_SDK_ROOT="${WORK_ROOT}/linux-sdk"
+    LINUX_SDK_ARCH_DIR="${LINUX_SDK_ROOT}/x86_64-unknown-linux-gnu"
+    mkdir -p "${LINUX_SDK_ARCH_DIR}/bin"
+    printf '%s\n' "${LINUX_SDK_VERSION}" > "${LINUX_SDK_ROOT}/ToolchainVersion.txt"
+    ln -sf "$(command -v clang++)" "${LINUX_SDK_ARCH_DIR}/bin/clang++"
+    ln -sf "$(command -v clang)" "${LINUX_SDK_ARCH_DIR}/bin/clang"
+    ln -sf "$(command -v llvm-ar)" "${LINUX_SDK_ARCH_DIR}/bin/llvm-ar"
+    ln -sf "$(command -v llvm-objcopy)" "${LINUX_SDK_ARCH_DIR}/bin/llvm-objcopy"
+    export LINUX_MULTIARCH_ROOT="${LINUX_SDK_ROOT}"
+    echo "LINUX_SDK_VERSION = ${LINUX_SDK_VERSION}"
+    echo "LINUX_SDK_ROOT    = ${LINUX_SDK_ROOT}"
+    echo "which clang++     = $(which clang++)"
     UBT_ARGS+=(-ForceUseSystemCompiler -NoDumpSyms)
 fi
 dotnet "Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll" "${UBT_ARGS[@]}"
