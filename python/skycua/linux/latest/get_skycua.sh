@@ -117,11 +117,15 @@ grep -q 'LICENSE' "$LOG_DIR/wheel-list.log" || die "skycua wheel 缺少 LICENSE"
 echo "==== 4. 独立 venv 安装 wheel 与运行依赖 ===="
 run create-venv uv venv "$RUN_VENV_DIR" --python "$(command -v python3)"
 [ -x "$RUN_VENV_DIR/bin/python" ] || die "uv venv 未创建运行环境"
+# 上游 constraints.txt 固定 torchvision==0.29.2，但 PyTorch CPU 索引只有
+# 0.29.1+cpu（PyPI 0.29.2 stable-ABI 轮子与 CPU torch 不兼容）；
+# 本地约束副本改为 torchvision==0.29.1，其余版本保持上游锁定。
+sed 's/^torchvision==0\.29\.2$/torchvision==0.29.1/' "$SRC_DIR/constraints.txt" > "$WORK_DIR/constraints-cpu.txt"
+grep -q '^torchvision==0.29.1$' "$WORK_DIR/constraints-cpu.txt" || die "constraints 副本未替换 torchvision 版本"
 run install-torch uv pip install --python "$RUN_VENV_DIR/bin/python" \
-    --index-url https://download.pytorch.org/whl/cpu "torch==2.14.0"
-run install-torchvision uv pip install --python "$RUN_VENV_DIR/bin/python" --no-deps "torchvision==0.29.2"
+    --index-url https://download.pytorch.org/whl/cpu "torch==2.14.0" "torchvision==0.29.1"
 run install-wheel uv pip install --python "$RUN_VENV_DIR/bin/python" \
-    -c "$SRC_DIR/constraints.txt" "${WHEEL}[test]"
+    -c "$WORK_DIR/constraints-cpu.txt" "${WHEEL}[test]"
 run pip-check uv pip check --python "$RUN_VENV_DIR/bin/python"
 run freeze bash -c 'uv pip freeze --python "$1" > "$2"' _ "$RUN_VENV_DIR/bin/python" "$LOG_DIR/installed-packages.txt"
 
@@ -218,7 +222,7 @@ python=$(python3 --version)
 uv=$(uv --version)
 wheel=$(basename "$WHEEL")
 sdist=$(basename "$SDIST")
-runtime=torch-2.14.0-cpu + torchvision-0.29.2 + transformers-5.27.1
+runtime=torch-2.14.0-cpu + torchvision-0.29.1-cpu + transformers-5.27.1
 EOF
 printf '%s\n' "$COMMIT" > "$ART_DIR/COMMIT.txt"
 
