@@ -94,7 +94,7 @@ run pip-check uv pip check --python "$RUN_VENV_DIR/bin/python"
 run freeze bash -c 'uv pip freeze --python "$1" > "$2"' _ "$RUN_VENV_DIR/bin/python" "$LOG_DIR/installed-packages.txt"
 
 echo "==== 5. 冒烟验证 ===="
-run install-smoke bash -c 'cd /tmp && unset OPENAI_API_KEY SPEECH_TO_SPEECH_SMOKE_EXTRA && "$1" "$2"' _ "$RUN_VENV_DIR/bin/python" "$SRC_DIR/tests/install_smoke.py"
+run install-smoke bash -c 'cd /tmp && export PATH="$1:$PATH" && unset OPENAI_API_KEY SPEECH_TO_SPEECH_SMOKE_EXTRA && "$2" "$3"' _ "$RUN_VENV_DIR/bin" "$RUN_VENV_DIR/bin/python" "$SRC_DIR/tests/install_smoke.py"
 grep -q 'speech-to-speech installed package smoke test passed' "$LOG_DIR/install-smoke.log" || { cat "$LOG_DIR/install-smoke.log" >&2; die "install_smoke 未输出通过标记"; }
 run cli-help bash -c 'cd /tmp && "$1" --help' _ "$RUN_VENV_DIR/bin/speech-to-speech"
 grep -q 'serve' "$LOG_DIR/cli-help.log" || die "speech-to-speech --help 缺少 serve"
